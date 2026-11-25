@@ -30,6 +30,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String HEADER = "Authorization";
     private static final String BEARER = "Bearer ";
     private static final String BLACKLIST_KEY = "auth:blacklist:";
+    /** 两端共用的接口：上传、字典等。这些路径不能按前缀锁定 token 类型 */
+    private static final List<String> SHARED_PREFIXES = List.of("/api/files/");
 
     private final JwtService jwtService;
     private final PermissionService permissionService;
@@ -45,13 +47,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         String path = request.getRequestURI();
-        String expectedAud = path.startsWith("/api/app/") ? LoginUser.AUD_APP : LoginUser.AUD_ADMIN;
 
         try {
             if (Boolean.TRUE.equals(redis.hasKey(BLACKLIST_KEY + tokenHash(token)))) {
                 throw new BizException(tech.intematrix.dispatch.common.ErrorCode.TOKEN_EXPIRED);
             }
-            LoginUser user = jwtService.parse(token, expectedAud);
+            LoginUser user = isShared(path) ? parseEither(token) : parseByPath(token, path);
             user.setPermissions(user.isAdminSide() ? permissionService.permissionCodes(user.getUserId()) : List.of());
 
             List<SimpleGrantedAuthority> authorities = new ArrayList<>();
@@ -69,6 +70,25 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    private boolean isShared(String path) {
+        return SHARED_PREFIXES.stream().anyMatch(path::startsWith);
+    }
+
+    /** 师傅端接口只认师傅 token，后台接口只认后台 token，避免两端 token 互相越界 */
+    private LoginUser parseByPath(String token, String path) {
+        String expectedAud = path.startsWith("/api/app/") ? LoginUser.AUD_APP : LoginUser.AUD_ADMIN;
+        return jwtService.parse(token, expectedAud);
+    }
+
+    /** 共用接口：两种 aud 依次尝试，都不行再按未登录处理 */
+    private LoginUser parseEither(String token) {
+        try {
+            return jwtService.parse(token, LoginUser.AUD_APP);
+        } catch (BizException ignored) {
+            return jwtService.parse(token, LoginUser.AUD_ADMIN);
+        }
     }
 
     private String resolveToken(HttpServletRequest request) {

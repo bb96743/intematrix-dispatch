@@ -226,7 +226,7 @@ public class CheckinService {
     /**
      * 供"开始服务"调用：没有打卡、或打卡异常未放行，一律拒绝。
      */
-    public void assertStartable(Long orderId, Long techId) {
+    public void assertCheckinValid(Long orderId, Long techId) {
         OrderCheckin record = checkinMapper.findByOrderAndTech(orderId, techId);
         if (record == null) {
             throw new BizException(ErrorCode.CHECKIN_NOT_PASSED, "请先完成到场打卡，再开始服务");

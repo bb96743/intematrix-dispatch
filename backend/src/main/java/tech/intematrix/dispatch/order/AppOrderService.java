@@ -25,6 +25,7 @@ public class AppOrderService {
 
     private final OrderService orderService;
     private final CheckinService checkinService;
+    private final EvidenceService evidenceService;
     private final WorkOrderMapper orderMapper;
     private final TechnicianMapper technicianMapper;
 
@@ -105,9 +106,29 @@ public class AppOrderService {
             throw new BizException(ErrorCode.STATUS_TRANSITION_ILLEGAL,
                     "工单当前为「" + OrderStatus.of(order.getStatus()).getLabel() + "」，无法开始服务");
         }
-        checkinService.assertStartable(orderId, techId);
+        checkinService.assertCheckinValid(orderId, techId);
         orderService.transit(order, OrderStatus.IN_SERVICE, user.getUserId(), user.getRealName(), "APP",
                 "师傅到达现场并开始服务");
+    }
+
+    /**
+     * 提交完工。前置必须齐全：有效打卡 + 安装前后照片 + 客户签名 + 已收款。
+     * 缺任何一项都直接返回缺失清单，不允许"先完工后补材料"。
+     */
+    @Transactional
+    public void complete(Long orderId, LoginUser user) {
+        Long techId = requireTechId(user);
+        WorkOrder order = requireOwn(orderId, techId);
+        if (!OrderStatus.IN_SERVICE.name().equals(order.getStatus())) {
+            throw new BizException(ErrorCode.STATUS_TRANSITION_ILLEGAL,
+                    "工单当前为「" + OrderStatus.of(order.getStatus()).getLabel() + "」，只有服务中才能提交完工");
+        }
+        evidenceService.assertCompletable(order, techId);
+
+        orderService.transit(order, OrderStatus.COMPLETED, user.getUserId(), user.getRealName(), "APP",
+                "师傅提交完工，证据齐全");
+        evidenceService.markEvidenceOk(orderId, true);
+        technicianMapper.changeLoad(techId, -1);
     }
 
     public Map<String, Object> homeSummary(Long techId) {

@@ -268,13 +268,26 @@ public class OrderService {
         return vo;
     }
 
-    /** WO + yyyyMMdd + 3 位流水，Redis 自增保证当日不重复 */
+    /**
+     * WO + yyyyMMdd + 3 位流水。
+     * <p>
+     * Redis 自增负责并发下的快速取号，但 Redis 可能被清空、过期或换实例，
+     * 因此每次都拿数据库当天最大序号做一次兜底：自增值落后于库内数据时，以库为准。
+     * 工单号是给客户的凭证，宁可多一次索引查询也不能重复。
+     */
     private String nextOrderNo() {
         String day = LocalDate.now().format(DAY);
         String key = "order:seq:" + day;
         Long seq = redis.opsForValue().increment(key);
         redis.expire(key, Duration.ofDays(2));
-        return "WO" + day + String.format("%03d", seq == null ? 1 : seq);
+
+        int dbMax = orderMapper.maxSeqOfDay(day);
+        long current = seq == null ? 0 : seq;
+        if (current <= dbMax) {
+            current = dbMax + 1L;
+            redis.opsForValue().set(key, String.valueOf(current), Duration.ofDays(2));
+        }
+        return "WO" + day + String.format("%03d", current);
     }
 
     public static boolean hasText(String s) {
