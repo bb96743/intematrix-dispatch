@@ -63,6 +63,13 @@ public class AppOrderController {
         return ApiResponse.ok();
     }
 
+    /** 开始服务：内部强校验到场打卡有效性 */
+    @PostMapping("/orders/{id}/start")
+    public ApiResponse<Void> start(@PathVariable Long id) {
+        appOrderService.start(id, SecurityUtils.current());
+        return ApiResponse.ok();
+    }
+
     /** 导航信息：目的地坐标 + 电话，客户端调起高德/百度地图 */
     @GetMapping("/orders/{id}/navigation")
     public ApiResponse<Map<String, Object>> navigation(@PathVariable Long id) {

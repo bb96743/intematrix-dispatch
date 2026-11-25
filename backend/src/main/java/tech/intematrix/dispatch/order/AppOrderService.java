@@ -24,6 +24,7 @@ import java.util.Map;
 public class AppOrderService {
 
     private final OrderService orderService;
+    private final CheckinService checkinService;
     private final WorkOrderMapper orderMapper;
     private final TechnicianMapper technicianMapper;
 
@@ -91,6 +92,22 @@ public class AppOrderService {
                     "该工单当前为「" + OrderStatus.of(order.getStatus()).getLabel() + "」，无法出发");
         }
         orderService.transit(order, OrderStatus.ON_THE_WAY, user.getUserId(), user.getRealName(), "APP", "师傅出发");
+    }
+
+    /**
+     * 开始服务。必须已到场打卡，且异常打卡需客服审核通过——这是"到场真实性"的硬闸门。
+     */
+    @Transactional
+    public void start(Long orderId, LoginUser user) {
+        Long techId = requireTechId(user);
+        WorkOrder order = requireOwn(orderId, techId);
+        if (!OrderStatus.ON_THE_WAY.name().equals(order.getStatus())) {
+            throw new BizException(ErrorCode.STATUS_TRANSITION_ILLEGAL,
+                    "工单当前为「" + OrderStatus.of(order.getStatus()).getLabel() + "」，无法开始服务");
+        }
+        checkinService.assertStartable(orderId, techId);
+        orderService.transit(order, OrderStatus.IN_SERVICE, user.getUserId(), user.getRealName(), "APP",
+                "师傅到达现场并开始服务");
     }
 
     public Map<String, Object> homeSummary(Long techId) {
