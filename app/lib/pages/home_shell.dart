@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'my_docs_page.dart';
+import 'orders_page.dart';
 import 'parts_page.dart';
 import 'profile_page.dart';
 
@@ -13,10 +14,11 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final GlobalKey<OrdersPageState> _ordersKey = GlobalKey<OrdersPageState>();
   final GlobalKey<MyDocsPageState> _docsKey = GlobalKey<MyDocsPageState>();
 
   void _openDocs() {
-    setState(() => _index = 1);
+    setState(() => _index = 2);
     _docsKey.currentState?.reload();
   }
 
@@ -26,6 +28,7 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(
         index: _index,
         children: [
+          OrdersPage(key: _ordersKey),
           PartsPage(onOpenDocs: _openDocs),
           MyDocsPage(key: _docsKey),
           const ProfilePage(),
@@ -37,11 +40,19 @@ class _HomeShellState extends State<HomeShell> {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (i) {
           setState(() => _index = i);
-          if (i == 1) {
+          if (i == 0) {
+            _ordersKey.currentState?.reload();
+          }
+          if (i == 2) {
             _docsKey.currentState?.reload();
           }
         },
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment),
+            label: '工单',
+          ),
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2),
