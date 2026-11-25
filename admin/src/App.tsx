@@ -4,6 +4,8 @@ import AdminLayout from './layout/AdminLayout'
 import Login from './pages/Login'
 import OrderList from './pages/OrderList'
 import CheckinAudit from './pages/CheckinAudit'
+import DispatchBoard from './pages/DispatchBoard'
+import PartManage from './pages/PartManage'
 import { isLoggedIn } from './store/auth'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -28,7 +30,9 @@ export default function App() {
         >
           <Route index element={<Navigate to="/orders" replace />} />
           <Route path="orders" element={<OrderList />} />
+          <Route path="dispatch" element={<DispatchBoard />} />
           <Route path="checkins" element={<CheckinAudit />} />
+          <Route path="parts" element={<PartManage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -32,10 +32,10 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { key: '/orders', icon: <FileTextOutlined />, label: '工单池', perm: 'order:view' },
-  { key: '/dispatch', icon: <DeploymentUnitOutlined />, label: '派工台', perm: 'order:assign', todo: true },
+  { key: '/dispatch', icon: <DeploymentUnitOutlined />, label: '派工台', perm: 'order:assign' },
   { key: '/checkins', icon: <CheckCircleOutlined />, label: '打卡与留证', perm: 'order:view' },
   { key: '/technicians', icon: <TeamOutlined />, label: '师傅管理', perm: 'tech:view', todo: true },
-  { key: '/parts', icon: <ToolOutlined />, label: '配件管理', perm: 'part:view', todo: true },
+  { key: '/parts', icon: <ToolOutlined />, label: '配件管理', perm: 'part:view' },
   { key: '/settlements', icon: <AccountBookOutlined />, label: '结算管理', perm: 'settle:view', todo: true },
   { key: '/revisits', icon: <PhoneOutlined />, label: '回访管理', todo: true },
   { key: '/complaints', icon: <WarningOutlined />, label: '投诉管理', todo: true },

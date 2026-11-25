@@ -177,3 +177,116 @@ export interface EvidenceVO {
   missing: string[]
   photoCount: number
 }
+
+// ---------------------------------------------------------------- 派工台
+
+export interface DispatchCandidate {
+  technicianId: string
+  techNo: string
+  name: string
+  phone: string
+  city: string
+  district: string
+  currentOrders: number
+  scoreValue: number
+  totalScore: number
+  regionScore: number
+  skillScore: number
+  loadScore: number
+  ratingScore: number
+  distanceScore: number
+  distanceKm?: number
+  reasons: string[]
+}
+
+export interface Technician {
+  id: string
+  userId?: string
+  techNo: string
+  name: string
+  phone: string
+  city: string
+  district: string
+  onDuty: number
+  score: number
+  currentOrders: number
+  lastReportAt?: string
+}
+
+// ---------------------------------------------------------------- 配件
+
+export interface PartVO {
+  id: string
+  partCode: string
+  partName: string
+  category: string
+  unit: string
+  price: number
+  stock: number
+  safetyStock: number
+  lowStock: boolean
+  stockValue: number
+  onHand?: number
+}
+
+export interface PartDocItem {
+  partId: string
+  partCode?: string
+  partName: string
+  unit?: string
+  qty: number
+  price: number
+  amount: number
+  stock?: number
+}
+
+export interface PartDocVO {
+  id: string
+  docNo: string
+  docType: 'PICK' | 'WRITE_OFF' | 'RETURN'
+  docTypeLabel: string
+  technicianId: string
+  technicianName?: string
+  techNo?: string
+  orderId?: string
+  orderNo?: string
+  customerName?: string
+  totalAmount: number
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  statusLabel: string
+  remark?: string
+  auditByName?: string
+  auditAt?: string
+  auditRemark?: string
+  createdAt: string
+  items: PartDocItem[]
+}
+
+export interface StockLogVO {
+  id: string
+  partId: string
+  partCode?: string
+  partName?: string
+  unit?: string
+  changeType: string
+  changeTypeLabel: string
+  changeQty: number
+  beforeQty: number
+  afterQty: number
+  bizId?: string
+  docNo?: string
+  orderId?: string
+  orderNo?: string
+  remark?: string
+  createdAt: string
+}
+
+export interface PartStatsVO {
+  pickCount: number
+  writeOffCount: number
+  returnCount: number
+  pendingCount: number
+  monthAmount: number
+  lowStockCount: number
+  stockValue: number
+}
