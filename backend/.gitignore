@@ -1,0 +1,17 @@
+# 编译产物
+target/
+*.class
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# 本地数据与密钥（严禁提交）
+data/
+*.keystore
+key.properties
+.env
+application-local.yml
