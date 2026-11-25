@@ -30,8 +30,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String HEADER = "Authorization";
     private static final String BEARER = "Bearer ";
     private static final String BLACKLIST_KEY = "auth:blacklist:";
-    /** 两端共用的接口：上传、字典等。这些路径不能按前缀锁定 token 类型 */
-    private static final List<String> SHARED_PREFIXES = List.of("/api/files/");
+    /** 两端共用的接口：上传、字典、当前用户、退出登录。这些路径不能按前缀锁定 token 类型 */
+    private static final List<String> SHARED_PREFIXES = List.of(
+            "/api/files/",
+            "/api/auth/me",
+            "/api/auth/logout");
 
     private final JwtService jwtService;
     private final PermissionService permissionService;
