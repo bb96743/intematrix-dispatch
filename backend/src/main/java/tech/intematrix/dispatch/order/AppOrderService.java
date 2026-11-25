@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tech.intematrix.dispatch.common.BizException;
 import tech.intematrix.dispatch.common.ErrorCode;
 import tech.intematrix.dispatch.order.dto.OrderVO;
+import tech.intematrix.dispatch.order.entity.OrderStatusLog;
 import tech.intematrix.dispatch.order.entity.WorkOrder;
 import tech.intematrix.dispatch.order.mapper.WorkOrderMapper;
 import tech.intematrix.dispatch.security.LoginUser;
@@ -52,6 +53,12 @@ public class AppOrderService {
     public OrderVO detail(Long orderId, Long techId) {
         WorkOrder order = requireOwn(orderId, techId);
         return orderService.detail(order.getId());
+    }
+
+    /** 我的工单流转记录。先校验归属，避免拿别人的 orderId 探时间轴。 */
+    public List<OrderStatusLog> timeline(Long orderId, Long techId) {
+        requireOwn(orderId, techId);
+        return orderService.timeline(orderId);
     }
 
     @Transactional

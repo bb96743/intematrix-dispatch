@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tech.intematrix.dispatch.common.ApiResponse;
 import tech.intematrix.dispatch.order.dto.OrderVO;
+import tech.intematrix.dispatch.order.entity.OrderStatusLog;
 import tech.intematrix.dispatch.security.SecurityUtils;
 
 import java.util.List;
@@ -43,6 +44,12 @@ public class AppOrderController {
     @GetMapping("/orders/{id}")
     public ApiResponse<OrderVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(appOrderService.detail(id, SecurityUtils.currentTechnicianId()));
+    }
+
+    /** 我的工单流转记录（时间轴） */
+    @GetMapping("/orders/{id}/timeline")
+    public ApiResponse<List<OrderStatusLog>> timeline(@PathVariable Long id) {
+        return ApiResponse.ok(appOrderService.timeline(id, SecurityUtils.currentTechnicianId()));
     }
 
     @PostMapping("/orders/{id}/accept")
