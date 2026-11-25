@@ -88,7 +88,8 @@ public class OrderService {
         Map<Long, Technician> techMap = loadTechnicians(page.getRecords().stream()
                 .map(WorkOrder::getTechnicianId).filter(Objects::nonNull).distinct().toList());
         List<OrderVO> vos = page.getRecords().stream()
-                .map(o -> toVO(o, techMap.get(o.getTechnicianId())))
+                // 待派工单的 technicianId 为 null，且此时 techMap 可能是 Map.of()（不可变集合不接受 null key）
+                .map(o -> toVO(o, o.getTechnicianId() == null ? null : techMap.get(o.getTechnicianId())))
                 .toList();
         return PageResult.of(vos, page.getTotal(), q.getPageNo(), q.getPageSize());
     }
