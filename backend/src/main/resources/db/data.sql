@@ -72,7 +72,7 @@ INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
   SELECT 300000 + p.`id`, 3, p.`id` FROM `sys_permission` p
   WHERE p.`perm_code` IN ('menu.order','menu.dispatch','menu.tech','menu.part','menu.revisit','menu.complaint',
         'order:view','order:create','order:cancel','order:assign','order:reassign','order:audit_checkin',
-        'tech:view','part:view','part:audit','revisit:view','revisit:handle','complaint:view','complaint:handle');
+        'tech:view','part:view','part:edit','part:audit','revisit:view','revisit:handle','complaint:view','complaint:handle');
 
 INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
   SELECT 400000 + p.`id`, 4, p.`id` FROM `sys_permission` p
@@ -309,3 +309,46 @@ INSERT INTO `sys_config` (`id`, `config_key`, `config_value`, `remark`) VALUES
   (7010, 'revisit.delay_days',      '1',    '完工后 T+N 天生成回访任务'),
   (7011, 'photo.required_types',    'BEFORE,AFTER', '完工必须的过程照片类型'),
   (7012, 'settlement.min_amount',   '0',    '结算单最低金额（元），低于则跳过');
+
+-- ---------------- 配件三单演示数据 ----------------
+-- 库存等式：期初 + 领用出库 + 退库入库 = 当前库存（核销不改变仓库总量，只做成本归集）
+UPDATE `part` SET `stock` = 59  WHERE `id` = 4003;  -- 60 - 1（领用）
+UPDATE `part` SET `stock` = 59  WHERE `id` = 4012;  -- 60 - 2 + 1
+UPDATE `part` SET `stock` = 300 WHERE `id` = 4015;  -- 300 - 2 + 2
+UPDATE `part` SET `stock` = 118 WHERE `id` = 4001;  -- 120 - 2（领用）
+
+INSERT INTO `part_document`
+  (`id`, `doc_no`, `doc_type`, `technician_id`, `order_id`, `total_amount`, `status`, `remark`,
+   `audit_by`, `audit_at`, `audit_remark`, `created_at`) VALUES
+  (4401, 'LY-20261121-001', 'PICK',      3003, NULL, 128.00, 'APPROVED', '更换 RO 膜备料',        1002, '2026-11-21 09:45:00', '同意，仓库已出库', '2026-11-21 09:40:00'),
+  (4402, 'HX-20261121-001', 'WRITE_OFF', 3003, 5008, 128.00, 'APPROVED', '工单已换 RO 膜',        1002, '2026-11-21 11:10:00', '与照片一致',       '2026-11-21 11:08:00'),
+  (4403, 'LY-20261119-001', 'PICK',      3011, NULL,  62.00, 'APPROVED', '洗衣机安装备料',        1004, '2026-11-19 08:50:00', '同意',             '2026-11-19 08:46:00'),
+  (4404, 'HX-20261119-001', 'WRITE_OFF', 3011, 5009,  28.00, 'APPROVED', '进水管 1 根用于该单',   1004, '2026-11-19 09:52:00', '已核',             '2026-11-19 09:50:00'),
+  (4405, 'TK-20261119-001', 'RETURN',    3011, NULL,  34.00, 'APPROVED', '剩余物料退回仓库',      1004, '2026-11-19 10:22:00', '清点无误',         '2026-11-19 10:20:00'),
+  (4406, 'LY-20261122-001', 'PICK',      3019, NULL,  50.00, 'APPROVED', '关山大道工单备 PP 棉',  1002, '2026-11-22 16:40:00', '同意',             '2026-11-22 16:36:00'),
+  (4407, 'HX-20261124-001', 'WRITE_OFF', 3019, 5007,  25.00, 'PENDING',  '换前置 PP 棉 1 个',     NULL, NULL,                  NULL,               '2026-11-24 14:20:00'),
+  (4408, 'LY-20261125-001', 'PICK',      3014, NULL, 180.00, 'PENDING',  '热水器安装用增压泵',    NULL, NULL,                  NULL,               '2026-11-25 09:05:00');
+
+INSERT INTO `part_document_item`
+  (`id`, `document_id`, `part_id`, `part_name`, `qty`, `price`, `amount`, `created_at`) VALUES
+  (4501, 4401, 4003, 'RO 反渗透膜 75G',    1, 128.00, 128.00, '2026-11-21 09:40:00'),
+  (4502, 4402, 4003, 'RO 反渗透膜 75G',    1, 128.00, 128.00, '2026-11-21 11:08:00'),
+  (4503, 4403, 4012, '洗衣机进水管 1.5m',  2,  28.00,  56.00, '2026-11-19 08:46:00'),
+  (4504, 4403, 4015, '生料带',             2,   3.00,   6.00, '2026-11-19 08:46:00'),
+  (4505, 4404, 4012, '洗衣机进水管 1.5m',  1,  28.00,  28.00, '2026-11-19 09:50:00'),
+  (4506, 4405, 4012, '洗衣机进水管 1.5m',  1,  28.00,  28.00, '2026-11-19 10:20:00'),
+  (4507, 4405, 4015, '生料带',             2,   3.00,   6.00, '2026-11-19 10:20:00'),
+  (4508, 4406, 4001, 'PP 棉滤芯 10寸',     2,  25.00,  50.00, '2026-11-22 16:36:00'),
+  (4509, 4407, 4001, 'PP 棉滤芯 10寸',     1,  25.00,  25.00, '2026-11-24 14:20:00'),
+  (4510, 4408, 4011, '净水器增压泵',       1, 180.00, 180.00, '2026-11-25 09:05:00');
+
+INSERT INTO `part_stock_log`
+  (`id`, `part_id`, `change_type`, `change_qty`, `before_qty`, `after_qty`, `biz_id`, `order_id`, `operator_id`, `remark`, `created_at`) VALUES
+  (4201, 4003, 'PICK',      -1,  60,  59, 4401, NULL, 1002, '领用单 LY-20261121-001', '2026-11-21 09:45:00'),
+  (4202, 4003, 'WRITE_OFF',  0,  59,  59, 4402, 5008, 1002, '核销单 HX-20261121-001', '2026-11-21 11:10:00'),
+  (4203, 4012, 'PICK',      -2,  60,  58, 4403, NULL, 1004, '领用单 LY-20261119-001', '2026-11-19 08:50:00'),
+  (4204, 4015, 'PICK',      -2, 300, 298, 4403, NULL, 1004, '领用单 LY-20261119-001', '2026-11-19 08:50:00'),
+  (4205, 4012, 'WRITE_OFF',  0,  58,  58, 4404, 5009, 1004, '核销单 HX-20261119-001', '2026-11-19 09:52:00'),
+  (4206, 4012, 'RETURN',     1,  58,  59, 4405, NULL, 1004, '退库单 TK-20261119-001', '2026-11-19 10:22:00'),
+  (4207, 4015, 'RETURN',     2, 298, 300, 4405, NULL, 1004, '退库单 TK-20261119-001', '2026-11-19 10:22:00'),
+  (4208, 4001, 'PICK',      -2, 120, 118, 4406, NULL, 1002, '领用单 LY-20261122-001', '2026-11-22 16:40:00');
