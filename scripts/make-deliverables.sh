@@ -101,7 +101,11 @@ cp backend/src/main/resources/db/schema.sql backend/src/main/resources/db/data.s
 SDK_DIR="$(sed -n 's/^sdk\.dir=//p' app/android/local.properties 2>/dev/null | tr -d '\r' | sed 's|\\\\|/|g; s|\\|/|g')"
 APKSIGNER=""
 if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/build-tools" ]; then
-  APKSIGNER="$(ls -1 "$SDK_DIR"/build-tools/*/apksigner.bat "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+  # Windows 是 apksigner.bat，Linux/macOS 是无后缀脚本；两种都探，允许探不到
+  APKSIGNER="$(ls -1 "$SDK_DIR"/build-tools/*/apksigner.bat 2>/dev/null | sort -V | tail -1 || true)"
+  if [ -z "$APKSIGNER" ]; then
+    APKSIGNER="$(ls -1 "$SDK_DIR"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
+  fi
 fi
 
 APKINFO="$DIR/02-师傅端安装包/APK-信息.txt"
