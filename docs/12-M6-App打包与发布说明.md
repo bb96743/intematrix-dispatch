@@ -163,6 +163,8 @@ flutter build apk --release --split-per-abi  # 按 ABI 拆分，交付包更小
 | `apksigner verify` | 四个包均通过，证书 SHA-256 `754eae…03f5` |
 | `GET /api/app/profile` | 带 token 返回 `username/realName/technician`；无 token 返回 `2001 请先登录` |
 
+> M7 收口时 App 又加了「修改密码」入口与 3 个用例，当前为 **25/25 通过**，APK 已重新打包（arm64 18.9 MB / v7a 16.7 MB，证书未变）。
+
 > 本机没有可用的 Android 模拟器（`adb devices` 为空，`emulator -list-avds` 无 AVD），
 > 真机安装与「杀进程后仍是登录态」需要在有设备的环境补一次，步骤见 §7。
 
