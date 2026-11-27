@@ -11,6 +11,7 @@ import tech.intematrix.dispatch.order.entity.OrderStatusLog;
 import tech.intematrix.dispatch.order.entity.WorkOrder;
 import tech.intematrix.dispatch.order.mapper.WorkOrderMapper;
 import tech.intematrix.dispatch.security.LoginUser;
+import tech.intematrix.dispatch.service.RevisitService;
 import tech.intematrix.dispatch.tech.mapper.TechnicianMapper;
 
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ public class AppOrderService {
     private final OrderService orderService;
     private final CheckinService checkinService;
     private final EvidenceService evidenceService;
+    private final RevisitService revisitService;
     private final WorkOrderMapper orderMapper;
     private final TechnicianMapper technicianMapper;
 
@@ -134,6 +136,8 @@ public class AppOrderService {
 
         orderService.transit(order, OrderStatus.COMPLETED, user.getUserId(), user.getRealName(), "APP",
                 "师傅提交完工，证据齐全");
+        // transit 不会回填实体的 finishedAt，必须重查后按实际完工日生成 T+1 任务。
+        revisitService.createIfAbsent(orderService.getOrThrow(orderId));
         evidenceService.markEvidenceOk(orderId, true);
         technicianMapper.changeLoad(techId, -1);
     }

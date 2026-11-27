@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import tech.intematrix.dispatch.order.entity.WorkOrder;
 
+import java.util.List;
+
 @Mapper
 public interface WorkOrderMapper extends BaseMapper<WorkOrder> {
 
@@ -19,4 +21,17 @@ public interface WorkOrderMapper extends BaseMapper<WorkOrder> {
             WHERE order_no LIKE CONCAT('WO', #{day}, '%')
             """)
     int maxSeqOfDay(@Param("day") String day);
+
+    /** 停机恢复/历史数据补偿：找出已完工但还没有回访任务的工单。 */
+    @Select("""
+            SELECT o.*
+            FROM work_order o
+            LEFT JOIN revisit r ON r.order_id = o.id
+            WHERE o.deleted = 0 AND o.status = 'COMPLETED'
+              AND o.finished_at IS NOT NULL AND o.technician_id IS NOT NULL
+              AND r.id IS NULL
+            ORDER BY o.finished_at ASC
+            LIMIT 500
+            """)
+    List<WorkOrder> listCompletedWithoutRevisit();
 }
