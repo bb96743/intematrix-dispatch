@@ -280,13 +280,17 @@ INSERT INTO `order_charge` (`id`, `order_id`, `technician_id`, `door_fee`, `mate
 
 -- 回访
 INSERT INTO `revisit` (`id`, `order_id`, `technician_id`, `plan_date`, `status`, `score`, `content`, `handler_id`, `handled_at`) VALUES
-  (5701, 5008, 2003, '2026-11-22', 'PENDING', NULL, NULL, NULL, NULL),
+  (5701, 5008, 3003, '2026-11-22', 'PENDING', NULL, NULL, NULL, NULL),
   (5702, 5009, 3011, '2026-11-20', 'PENDING', NULL, NULL, NULL, NULL),
   (5703, 5010, 3001, '2026-11-17', 'DONE', 5, '客户反馈安装规范、讲解清楚，无问题', 1002, '2026-11-17 10:30:00');
 
 -- 投诉示例（关联工单，可追溯）
 INSERT INTO `complaint` (`id`, `complaint_no`, `order_id`, `technician_id`, `customer_name`, `customer_phone`, `type`, `content`, `status`, `handle_result`, `handler_id`, `handled_at`, `source`) VALUES
   (5801, 'TS20261124001', 5007, 3019, '吴女士', '13711110007', '时效', '约定下午两点到，师傅到得晚，且未提前电话告知', 'PROCESSING', NULL, 1002, NULL, 'MANUAL');
+
+INSERT INTO `complaint_log` (`id`, `complaint_id`, `from_status`, `to_status`, `content`, `operator_id`, `operator_name`, `created_at`) VALUES
+  (58011, 5801, NULL, 'PENDING', '人工登记投诉：约定下午两点到，师傅到得晚，且未提前电话告知', 1002, '张客服', '2026-11-24 15:10:00'),
+  (58012, 5801, 'PENDING', 'PROCESSING', '客服已受理，开始核实处理', 1002, '张客服', '2026-11-24 15:25:00');
 
 -- ---------------- 提成规则 ----------------
 INSERT INTO `commission_rule` (`id`, `rule_name`, `scope`, `scope_value`, `calc_mode`, `project_type`, `amount_mode`, `rate`, `fixed_amount`, `effective_from`, `effective_to`, `priority`, `enabled`) VALUES
@@ -308,7 +312,8 @@ INSERT INTO `sys_config` (`id`, `config_key`, `config_value`, `remark`) VALUES
   (7009, 'dispatch.recommend_size','3',     '推荐候选人数'),
   (7010, 'revisit.delay_days',      '1',    '完工后 T+N 天生成回访任务'),
   (7011, 'photo.required_types',    'BEFORE,AFTER', '完工必须的过程照片类型'),
-  (7012, 'settlement.min_amount',   '0',    '结算单最低金额（元），低于则跳过');
+  (7012, 'settlement.min_amount',   '0',    '结算单最低金额（元），低于则跳过'),
+  (7013, 'settlement.material_in_base', 'true', '计费基数是否含材料费：true 按工单合计，false 只按上门费');
 
 -- ---------------- 配件三单演示数据 ----------------
 -- 库存等式：期初 + 领用出库 + 退库入库 = 当前库存（核销不改变仓库总量，只做成本归集）

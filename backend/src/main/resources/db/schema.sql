@@ -502,6 +502,7 @@ DROP TABLE IF EXISTS `complaint`;
 CREATE TABLE `complaint` (
   `id`             bigint       NOT NULL,
   `complaint_no`   varchar(32)  NOT NULL,
+  `revisit_id`     bigint                DEFAULT NULL COMMENT '来源回访任务，空为人工登记',
   `order_id`       bigint                DEFAULT NULL COMMENT '关联工单，可追溯',
   `technician_id`  bigint                DEFAULT NULL,
   `customer_name`  varchar(64)           DEFAULT NULL,
@@ -517,12 +518,30 @@ CREATE TABLE `complaint` (
   `updated_at`     datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_complaint_no` (`complaint_no`),
+  UNIQUE KEY `uk_revisit` (`revisit_id`),
   KEY `idx_status` (`status`, `created_at`),
   KEY `idx_order` (`order_id`)
 ) ENGINE = InnoDB COMMENT ='投诉';
 
 -- ------------------------------------------------------------
--- 24. 系统配置（阈值、权重、字典）
+-- 24. 投诉处理记录（追加式，只插不改）
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `complaint_log`;
+CREATE TABLE `complaint_log` (
+  `id`            bigint       NOT NULL,
+  `complaint_id`  bigint       NOT NULL,
+  `from_status`   varchar(16)           DEFAULT NULL,
+  `to_status`     varchar(16)  NOT NULL,
+  `content`       varchar(500) NOT NULL COMMENT '登记/受理/处理结果/关闭说明',
+  `operator_id`   bigint                DEFAULT NULL,
+  `operator_name` varchar(64)  NOT NULL,
+  `created_at`    datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_complaint_time` (`complaint_id`, `created_at`)
+) ENGINE = InnoDB COMMENT ='投诉处理记录';
+
+-- ------------------------------------------------------------
+-- 25. 系统配置（阈值、权重、字典）
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `sys_config`;
 CREATE TABLE `sys_config` (
