@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Dropdown, Layout, Menu, Tag, message } from 'antd'
 import type { MenuProps } from 'antd'
@@ -8,6 +8,7 @@ import {
   CheckCircleOutlined,
   DeploymentUnitOutlined,
   FileTextOutlined,
+  LockOutlined,
   LogoutOutlined,
   PhoneOutlined,
   SettingOutlined,
@@ -18,6 +19,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import { authApi } from '../api'
+import ChangePasswordModal from '../components/ChangePasswordModal'
 import { clearSession, getProfile, hasPermission } from '../store/auth'
 
 const { Sider, Header, Content } = Layout
@@ -101,6 +103,7 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const profile = getProfile()
+  const [pwdOpen, setPwdOpen] = useState(false)
 
   const items = useMemo(() => buildMenu(NAV), [])
   const currentTitle =
@@ -150,8 +153,15 @@ export default function AdminLayout() {
             <span>{profile?.realName ?? profile?.username ?? '未登录'}</span>
             <Dropdown
               menu={{
-                items: [{ key: 'logout', icon: <LogoutOutlined />, label: '退出登录' }],
-                onClick: ({ key }) => key === 'logout' && onLogout(),
+                items: [
+                  { key: 'password', icon: <LockOutlined />, label: '修改密码' },
+                  { type: 'divider' },
+                  { key: 'logout', icon: <LogoutOutlined />, label: '退出登录' },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'password') setPwdOpen(true)
+                  if (key === 'logout') void onLogout()
+                },
               }}
             >
               <a style={{ fontSize: 12 }}>账号</a>
@@ -162,6 +172,15 @@ export default function AdminLayout() {
           <Outlet />
         </Content>
       </Layout>
+      <ChangePasswordModal
+        open={pwdOpen}
+        onCancel={() => setPwdOpen(false)}
+        onSuccess={() => {
+          setPwdOpen(false)
+          clearSession()
+          navigate('/login', { replace: true })
+        }}
+      />
     </Layout>
   )
 }

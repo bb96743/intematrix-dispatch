@@ -394,7 +394,19 @@ export default function SystemUsers() {
 
           <Space size={16} align="start" style={{ width: '100%' }}>
             {!editing && (
-              <Form.Item name="password" label="初始密码" extra="留空为 Admin@123" style={{ width: 220 }}>
+              <Form.Item
+                name="password"
+                label="初始密码"
+                extra="留空为 Admin@123"
+                style={{ width: 220 }}
+                rules={[
+                  { min: 8, max: 32, message: '长度需 8-32 位' },
+                  {
+                    pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/,
+                    message: '需同时包含字母和数字',
+                  },
+                ]}
+              >
                 <Input.Password placeholder="可选" maxLength={32} autoComplete="new-password" />
               </Form.Item>
             )}

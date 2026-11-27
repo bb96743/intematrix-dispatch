@@ -52,6 +52,14 @@ export const authApi = {
 
   logout: () => request<void>({ url: '/auth/logout', method: 'POST' }),
 
+  /** 修改自己的密码，成功后当前 token 立即失效 */
+  changePassword: (oldPassword: string, newPassword: string) =>
+    request<void>({
+      url: '/auth/password',
+      method: 'POST',
+      data: { oldPassword, newPassword },
+    }),
+
   me: () =>
     request<{ userId: string; username: string; realName: string; permissions: string[] }>({
       url: '/auth/me',
