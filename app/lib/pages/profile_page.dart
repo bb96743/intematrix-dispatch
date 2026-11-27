@@ -2,9 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
 import '../core/session.dart';
+import '../core/system.dart';
+import 'income_page.dart';
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  String _version = '—';
+
+  @override
+  void initState() {
+    super.initState();
+    // 版本号取自 APK 本身（versionName + versionCode），交付时可直接核对安装包
+    SystemBridge.appVersion().then((v) {
+      if (mounted) {
+        setState(() => _version = v);
+      }
+    });
+  }
 
   Future<void> _logout(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -95,6 +115,24 @@ class ProfilePage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
+          const _SectionLabel('收入与结算'),
+          const SizedBox(height: 8),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(Icons.savings_outlined, size: 20, color: scheme.primary),
+              title: const Text('我的收入', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                '按月查看结算单、逐单提成与申诉进度',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const IncomePage()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           const _SectionLabel('连接信息'),
           const SizedBox(height: 8),
           Card(
@@ -123,6 +161,8 @@ class ProfilePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('上门维修派工系统 · 师傅端', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('版本 $_version', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                   const SizedBox(height: 6),
                   Text(
                     '领用 → 核销 → 退库三单闭环，材料费自动归集到工单。所有提交均需客服审核，审核通过才动库存。',

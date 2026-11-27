@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -11,9 +12,11 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _server = TextEditingController(text: Api.defaultBaseUrl);
-  final _username = TextEditingController(text: 'T002');
-  final _password = TextEditingController(text: 'Tech@123');
+  // 服务地址用上次登录成功的那一个，真机不用每次重打 IP
+  final _server = TextEditingController(text: Api.baseUrl);
+  // 演示账号只在 debug 包里预填，正式包留给师傅自己输入
+  final _username = TextEditingController(text: kDebugMode ? 'T002' : '');
+  final _password = TextEditingController(text: kDebugMode ? 'Tech@123' : '');
 
   bool _busy = false;
   bool _obscure = true;
