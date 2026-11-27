@@ -1,18 +1,43 @@
-import { request } from './client'
+import client, { request } from './client'
 import type {
+  AdminUserSavePayload,
+  AdminUserVO,
   Assignment,
   CheckinVO,
+  ConfigItemVO,
+  ComplaintDetailVO,
+  ComplaintVO,
   DispatchCandidate,
   EvidenceVO,
+  GeneratePayload,
+  GenerateResultVO,
+  IncomeStructureVO,
   LoginResult,
   OrderVO,
   PageResult,
   PartDocVO,
   PartStatsVO,
   PartVO,
+  PermissionNodeVO,
+  PreviewVO,
+  RevisitSummaryVO,
+  RevisitVO,
+  RoleSavePayload,
+  RoleVO,
+  RuleSavePayload,
+  RuleVO,
+  SettlementDetailVO,
+  SettlementItemVO,
+  SettlementVO,
+  StatsOverviewVO,
   StatusLog,
   StockLogVO,
+  TechRankVO,
   Technician,
+  TechnicianOptionsVO,
+  TechnicianRowVO,
+  TechnicianSavePayload,
+  TrendVO,
 } from '../types'
 
 // ---------------------------------------------------------------- 认证
@@ -180,4 +205,253 @@ export const partApi = {
 
   techOrders: (technicianId: string) =>
     request<OrderVO[]>({ url: '/admin/part-tech-orders', params: { technicianId } }),
+}
+
+// ---------------------------------------------------------------- 回访与投诉
+
+export interface RevisitQuery {
+  pageNo?: number
+  pageSize?: number
+  status?: string
+  technicianId?: string
+  keyword?: string
+  due?: string
+  startDate?: string
+  endDate?: string
+}
+
+export interface ComplaintQuery {
+  pageNo?: number
+  pageSize?: number
+  status?: string
+  type?: string
+  technicianId?: string
+  keyword?: string
+  startDate?: string
+  endDate?: string
+}
+
+export const revisitApi = {
+  page: (params: RevisitQuery) => request<PageResult<RevisitVO>>({ url: '/admin/revisits', params }),
+  summary: () => request<RevisitSummaryVO>({ url: '/admin/revisits/summary' }),
+  submit: (id: string, data: { score: number; content: string }) =>
+    request<void>({ url: `/admin/revisits/${id}/submit`, method: 'POST', data }),
+  toComplaint: (id: string, data: { type: string; content: string }) =>
+    request<ComplaintVO>({ url: `/admin/revisits/${id}/to-complaint`, method: 'POST', data }),
+  backfill: () => request<{ created: number }>({ url: '/admin/revisits/backfill', method: 'POST' }),
+}
+
+export const complaintApi = {
+  page: (params: ComplaintQuery) => request<PageResult<ComplaintVO>>({ url: '/admin/complaints', params }),
+  summary: () => request<Record<string, number>>({ url: '/admin/complaints/summary' }),
+  detail: (id: string) => request<ComplaintDetailVO>({ url: `/admin/complaints/${id}` }),
+  create: (data: { orderNo: string; type: string; content: string }) =>
+    request<ComplaintVO>({ url: '/admin/complaints', method: 'POST', data }),
+  handle: (id: string, targetStatus: string, note?: string) =>
+    request<ComplaintDetailVO>({
+      url: `/admin/complaints/${id}/handle`,
+      method: 'POST',
+      data: { targetStatus, note },
+    }),
+}
+
+// ---------------------------------------------------------------- 结算
+
+export interface SettlementQuery {
+  pageNo?: number
+  pageSize?: number
+  month?: string
+  technicianId?: string
+  status?: string
+}
+
+export interface AdjustPayload {
+  amount: number
+  remark?: string
+}
+
+export const settleApi = {
+  page: (params: SettlementQuery) =>
+    request<PageResult<SettlementVO>>({ url: '/admin/settlements', params }),
+
+  detail: (id: string) => request<SettlementDetailVO>({ url: `/admin/settlements/${id}` }),
+
+  /** 试算：只读，不落库。可反复调用，用来核对生成本月要发多少钱 */
+  preview: (month: string) =>
+    request<PreviewVO>({ url: '/admin/settlements/preview', method: 'POST', params: { month } }),
+
+  /** 生成：已有 DRAFT 会整单重算（version+1），已 CONFIRMED 的跳过 */
+  generate: (data: GeneratePayload) =>
+    request<GenerateResultVO>({ url: '/admin/settlements/generate', method: 'POST', data }),
+
+  confirm: (id: string) =>
+    request<SettlementVO>({ url: `/admin/settlements/${id}/confirm`, method: 'POST' }),
+
+  /** 调整单条明细金额；结算单头合计会自动重算 */
+  adjust: (itemId: string, data: AdjustPayload) =>
+    request<SettlementItemVO>({
+      url: `/admin/settlement-items/${itemId}/adjust`,
+      method: 'POST',
+      data,
+    }),
+
+  /** 驳回申诉：金额不动，只留理由；师傅端会看到「已驳回 + 原因」 */
+  rejectDispute: (itemId: string, reason: string) =>
+    request<SettlementItemVO>({
+      url: `/admin/settlement-items/${itemId}/reject`,
+      method: 'POST',
+      data: { reason },
+    }),
+
+  /** 申诉列表：status 不传默认只看待处理，传 ALL 看全部 */
+  disputes: (month?: string, status?: string) =>
+    request<SettlementItemVO[]>({ url: '/admin/settlement-disputes', params: { month, status } }),
+
+  rules: () => request<RuleVO[]>({ url: '/admin/commission-rules' }),
+
+  saveRule: (data: RuleSavePayload) =>
+    request<RuleVO>({ url: '/admin/commission-rules', method: 'POST', data }),
+
+  toggleRule: (id: string, enabled: boolean) =>
+    request<RuleVO>({
+      url: `/admin/commission-rules/${id}/toggle`,
+      method: 'POST',
+      params: { enabled: enabled ? 1 : 0 },
+    }),
+
+  /** 导出 Excel：二进制下载，不走统一 JSON 拆包 */
+  exportExcel: async (month: string) => {
+    const res = await client.get('/admin/settlements/export', {
+      params: { month },
+      responseType: 'blob',
+    })
+    const disposition = String(res.headers['content-disposition'] ?? '')
+    const matched = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+    const filename = matched ? decodeURIComponent(matched[1]) : `结算单_${month}.xlsx`
+    const url = URL.createObjectURL(res.data as Blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+    return filename
+  },
+}
+
+// ---------------------------------------------------------------- 统计看板
+
+export const statsApi = {
+  overview: () => request<StatsOverviewVO>({ url: '/admin/stats/overview' }),
+
+  /** 近 N 天工单量趋势，缺失日期后端已补零 */
+  trend: (days = 30) => request<TrendVO>({ url: '/admin/stats/order-trend', params: { days } }),
+
+  /** 师傅排行；month 不传默认本月 */
+  rank: (month?: string, top = 10) =>
+    request<TechRankVO[]>({ url: '/admin/stats/technician-rank', params: { month, top } }),
+
+  /** 收入结构：费用构成 + 城市分布 */
+  income: (month?: string) =>
+    request<IncomeStructureVO>({ url: '/admin/stats/income-structure', params: { month } }),
+}
+
+// ---------------------------------------------------------------- 师傅管理
+
+export const techApi = {
+  page: (params: {
+    pageNo?: number
+    pageSize?: number
+    city?: string
+    district?: string
+    onDuty?: number
+    accountStatus?: number
+    skillCode?: string
+    keyword?: string
+  }) => request<PageResult<TechnicianRowVO>>({ url: '/admin/technicians', params }),
+
+  /** 技能字典 + 城市区域 + 结算方式 */
+  options: () => request<TechnicianOptionsVO>({ url: '/admin/technicians/options' }),
+
+  detail: (id: string) => request<TechnicianRowVO>({ url: `/admin/technicians/${id}` }),
+
+  /** 新增：不传 techNo 时后端按 T+序号自动生成，同时创建师傅端账号 */
+  create: (data: TechnicianSavePayload) =>
+    request<TechnicianRowVO>({ url: '/admin/technicians', method: 'POST', data }),
+
+  update: (id: string, data: TechnicianSavePayload) =>
+    request<TechnicianRowVO>({ url: `/admin/technicians/${id}`, method: 'PUT', data }),
+
+  toggleDuty: (id: string, onDuty: number) =>
+    request<TechnicianRowVO>({
+      url: `/admin/technicians/${id}/duty`,
+      method: 'POST',
+      params: { onDuty },
+    }),
+
+  /** 不传密码则重置为 Tech@123 */
+  resetPassword: (id: string, password?: string) =>
+    request<void>({
+      url: `/admin/technicians/${id}/reset-password`,
+      method: 'POST',
+      data: password ? { password } : {},
+    }),
+}
+
+// ---------------------------------------------------------------- 系统管理
+
+export const systemApi = {
+  users: (params: {
+    pageNo?: number
+    pageSize?: number
+    keyword?: string
+    status?: number
+    roleId?: string
+  }) => request<PageResult<AdminUserVO>>({ url: '/admin/users', params }),
+
+  createUser: (data: AdminUserSavePayload) =>
+    request<AdminUserVO>({ url: '/admin/users', method: 'POST', data }),
+
+  updateUser: (id: string, data: AdminUserSavePayload) =>
+    request<AdminUserVO>({ url: `/admin/users/${id}`, method: 'PUT', data }),
+
+  toggleUserStatus: (id: string, status: number) =>
+    request<AdminUserVO>({
+      url: `/admin/users/${id}/status`,
+      method: 'POST',
+      params: { status },
+    }),
+
+  /** 不传密码则重置为 Admin@123 */
+  resetUserPassword: (id: string, password?: string) =>
+    request<void>({
+      url: `/admin/users/${id}/reset-password`,
+      method: 'POST',
+      data: password ? { password } : {},
+    }),
+
+  roles: () => request<RoleVO[]>({ url: '/admin/roles' }),
+
+  createRole: (data: RoleSavePayload) =>
+    request<RoleVO>({ url: '/admin/roles', method: 'POST', data }),
+
+  updateRole: (id: string, data: RoleSavePayload) =>
+    request<RoleVO>({ url: `/admin/roles/${id}`, method: 'PUT', data }),
+
+  deleteRole: (id: string) => request<void>({ url: `/admin/roles/${id}`, method: 'DELETE' }),
+
+  rolePermissions: (id: string) => request<string[]>({ url: `/admin/roles/${id}/permissions` }),
+
+  saveRolePermissions: (id: string, permissionIds: string[]) =>
+    request<void>({
+      url: `/admin/roles/${id}/permissions`,
+      method: 'PUT',
+      data: { permissionIds },
+    }),
+
+  permissionTree: () => request<PermissionNodeVO[]>({ url: '/admin/permissions/tree' }),
+
+  configs: () => request<ConfigItemVO[]>({ url: '/admin/configs' }),
+
+  saveConfigs: (items: { configKey: string; configValue: string }[]) =>
+    request<void>({ url: '/admin/configs', method: 'PUT', data: items }),
 }

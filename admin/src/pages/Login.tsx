@@ -76,7 +76,7 @@ export default function Login() {
           <div className="login-form__accounts">
             演示账号：<code>admin / Admin@123</code>（超级管理员）
             <br />
-            客服 <code>kefu / Kefu@123</code> · 财务 <code>caiwu / Caiwu@123</code>
+            客服 <code>kefu01 / Kefu@123</code> · 财务 <code>caiwu01 / Caiwu@123</code>
           </div>
         </div>
       </main>

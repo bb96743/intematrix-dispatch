@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Dropdown, Layout, Menu, Tag, message } from 'antd'
+import type { MenuProps } from 'antd'
 import {
   AccountBookOutlined,
   BarChartOutlined,
@@ -10,6 +11,7 @@ import {
   LogoutOutlined,
   PhoneOutlined,
   SettingOutlined,
+  SlidersOutlined,
   TeamOutlined,
   ToolOutlined,
   UserOutlined,
@@ -22,53 +24,89 @@ const { Sider, Header, Content } = Layout
 
 interface NavItem {
   key: string
-  icon: React.ReactNode
+  icon?: React.ReactNode
   label: string
   /** 需要的权限码，不填表示登录即可见 */
   perm?: string
   /** 尚未开发的模块，先占位不跳转 */
   todo?: boolean
+  children?: NavItem[]
 }
 
 const NAV: NavItem[] = [
   { key: '/orders', icon: <FileTextOutlined />, label: '工单池', perm: 'order:view' },
   { key: '/dispatch', icon: <DeploymentUnitOutlined />, label: '派工台', perm: 'order:assign' },
   { key: '/checkins', icon: <CheckCircleOutlined />, label: '打卡与留证', perm: 'order:view' },
-  { key: '/technicians', icon: <TeamOutlined />, label: '师傅管理', perm: 'tech:view', todo: true },
+  { key: '/technicians', icon: <TeamOutlined />, label: '师傅管理', perm: 'tech:view' },
   { key: '/parts', icon: <ToolOutlined />, label: '配件管理', perm: 'part:view' },
-  { key: '/settlements', icon: <AccountBookOutlined />, label: '结算管理', perm: 'settle:view', todo: true },
-  { key: '/revisits', icon: <PhoneOutlined />, label: '回访管理', todo: true },
-  { key: '/complaints', icon: <WarningOutlined />, label: '投诉管理', todo: true },
-  { key: '/stats', icon: <BarChartOutlined />, label: '统计看板', todo: true },
-  { key: '/system', icon: <SettingOutlined />, label: '系统管理', todo: true },
+  { key: '/settlements', icon: <AccountBookOutlined />, label: '结算管理', perm: 'settle:view' },
+  { key: '/settlement-rules', icon: <SlidersOutlined />, label: '提成规则', perm: 'settle:view' },
+  { key: '/revisits', icon: <PhoneOutlined />, label: '回访管理', perm: 'revisit:view' },
+  { key: '/complaints', icon: <WarningOutlined />, label: '投诉管理', perm: 'complaint:view' },
+  { key: '/stats', icon: <BarChartOutlined />, label: '统计看板', perm: 'stats:view' },
+  {
+    key: '/system',
+    icon: <SettingOutlined />,
+    label: '系统管理',
+    children: [
+      { key: '/system/users', label: '账号管理', perm: 'system:user' },
+      { key: '/system/roles', label: '角色权限', perm: 'system:role' },
+      { key: '/system/configs', label: '系统配置', perm: 'system:config' },
+    ],
+  },
 ]
+
+/** 按权限裁剪菜单；父级没有任何可见子项时整组隐藏 */
+function buildMenu(list: NavItem[]): NonNullable<MenuProps['items']> {
+  const out: NonNullable<MenuProps['items']> = []
+  list.forEach((item) => {
+    if (item.perm && !hasPermission(item.perm)) return
+    if (item.children) {
+      const children = buildMenu(item.children)
+      if (!children.length) return
+      out.push({ key: item.key, icon: item.icon, label: item.label, children })
+      return
+    }
+    out.push({
+      key: item.key,
+      icon: item.icon,
+      label: (
+        <span>
+          {item.label}
+          {item.todo && (
+            <Tag bordered={false} color="default" style={{ marginLeft: 8, fontSize: 10, lineHeight: '16px' }}>
+              待开发
+            </Tag>
+          )}
+        </span>
+      ),
+      disabled: item.todo,
+    })
+  })
+  return out
+}
+
+const LEAF_NAV: NavItem[] = (() => {
+  const out: NavItem[] = []
+  const walk = (list: NavItem[]) =>
+    list.forEach((item) => {
+      if (item.children) walk(item.children)
+      else out.push(item)
+    })
+  walk(NAV)
+  return out
+})()
 
 export default function AdminLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const profile = getProfile()
 
-  const items = useMemo(
-    () =>
-      NAV.filter((item) => !item.perm || hasPermission(item.perm)).map((item) => ({
-        key: item.key,
-        icon: item.icon,
-        label: (
-          <span>
-            {item.label}
-            {item.todo && (
-              <Tag bordered={false} color="default" style={{ marginLeft: 8, fontSize: 10, lineHeight: '16px' }}>
-                待开发
-              </Tag>
-            )}
-          </span>
-        ),
-        disabled: item.todo,
-      })),
-    [],
-  )
-
-  const currentTitle = NAV.find((n) => location.pathname.startsWith(n.key))?.label ?? '工作台'
+  const items = useMemo(() => buildMenu(NAV), [])
+  const currentTitle =
+    LEAF_NAV.filter((n) => location.pathname.startsWith(n.key)).sort(
+      (a, b) => b.key.length - a.key.length,
+    )[0]?.label ?? '工作台'
 
   const onLogout = async () => {
     try {
@@ -95,6 +133,7 @@ export default function AdminLayout() {
           theme="dark"
           mode="inline"
           selectedKeys={[location.pathname]}
+          defaultOpenKeys={location.pathname.startsWith('/system') ? ['/system'] : undefined}
           items={items}
           onClick={({ key }) => navigate(key)}
           style={{ background: 'transparent', borderInlineEnd: 'none', paddingTop: 4 }}

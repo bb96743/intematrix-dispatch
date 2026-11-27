@@ -598,3 +598,105 @@ body {
   background: #f6ffed;
 }
 
+
+/* ---------------------------------------------------------------- 统计看板 */
+.stat-tile {
+  padding: 10px 12px;
+  border: 1px solid #eaeef5;
+  border-radius: 8px;
+  background: #fbfcfe;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.stat-tile:hover {
+  border-color: #bcd0f5;
+  box-shadow: 0 4px 12px rgba(31, 111, 235, 0.08);
+}
+
+.stat-tile:focus-visible {
+  outline: 2px solid #1f6feb;
+  outline-offset: 2px;
+}
+
+.stat-tile__label {
+  font-size: 12px;
+  color: #7b879d;
+}
+
+.stat-tile__value {
+  margin-top: 2px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.stat-tile__hint {
+  font-size: 11px;
+  color: #9aa4b5;
+}
+
+.stat-footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #eaeef5;
+  font-size: 12px;
+  color: #5b6779;
+}
+
+.stat-footnote b {
+  color: #1c2434;
+}
+
+.stat-footnote__tip {
+  margin-left: auto;
+  color: #9aa4b5;
+}
+
+.income-summary {
+  padding: 2px 0 6px;
+}
+
+.income-summary__value {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1c2434;
+}
+
+.income-city {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed #eaeef5;
+}
+
+.income-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 208px;
+}
+
+/* ---------------------------------------------------------------- 角色权限 */
+.role-item {
+  padding: 8px 10px !important;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.role-item:hover {
+  background: #f6f8fc;
+}
+
+.role-item--active {
+  background: #eef4ff;
+  border-color: #c7dbfb;
+}
