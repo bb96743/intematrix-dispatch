@@ -177,6 +177,8 @@ scripts/   环境脚本（dev-env / start-infra）
 | 部署 | `deploy/` + 本文第三节，`docker compose up -d --build` 一条命令 |
 | 自检 | `scripts/smoke-test.sh`（15 项）、`scripts/reset-demo.sh`（演示复位） |
 
+**提交材料包**：`bash scripts/make-deliverables.sh` 一条命令产出 `deliverables/intematrix-dispatch-v<版本>-<日期>/` 与同名 `.zip`，内含源码 bundle（完整 git 历史）、源码快照、两个 APK、签名文件、全部文档、数据库脚本和逐文件 SHA-256 清单；包内说明见 `docs/16-提交材料清单.md`。生成物不入库（`deliverables/` 已在 `.gitignore`）。
+
 **售后约定**
 
 - **含 1 轮修改**：验收意见范围内的调整，范围以 `docs/15` 的 12 条验收项为基线；超出基线的新需求另议。
