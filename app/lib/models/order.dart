@@ -1,5 +1,6 @@
 import '../core/api.dart';
 import '../core/format.dart';
+import 'evidence.dart';
 
 /// 工单七态主链：待派 → 已派 → 已接单 → 已出发 → 服务中 → 已完成 → 已回访
 /// 师傅端只看得到「已派」之后的单。
@@ -26,6 +27,9 @@ class EvidenceSummary {
     required this.completable,
     required this.missing,
     required this.checkin,
+    this.photos = const [],
+    this.signature,
+    this.charge,
   });
 
   final int beforeCount;
@@ -37,10 +41,27 @@ class EvidenceSummary {
   final List<String> missing;
   final CheckinResult? checkin;
 
+  /// 完整照片明细，详情页用来渲染缩略图与删除
+  final List<EvidencePhoto> photos;
+  final EvidenceSignature? signature;
+  final EvidenceCharge? charge;
+
   int get photoCount => beforeCount + afterCount + siteCount;
+
+  List<EvidencePhoto> photosOf(String type) =>
+      photos.where((p) => p.photoType == type).toList();
 
   factory EvidenceSummary.fromJson(Map<String, dynamic> j) {
     final checkin = j['checkin'];
+    final signature = j['signature'];
+    final charge = j['charge'];
+    final photos = <EvidencePhoto>[];
+    for (final key in const ['beforePhotos', 'afterPhotos', 'sitePhotos']) {
+      final list = j[key];
+      if (list is List) {
+        photos.addAll(list.whereType<Map<String, dynamic>>().map(EvidencePhoto.fromJson));
+      }
+    }
     return EvidenceSummary(
       beforeCount: _len(j['beforePhotos']),
       afterCount: _len(j['afterPhotos']),
@@ -52,6 +73,10 @@ class EvidenceSummary {
           ? (j['missing'] as List).map((e) => asText(e)).where((e) => e.isNotEmpty).toList()
           : <String>[],
       checkin: checkin is Map<String, dynamic> ? CheckinResult.fromJson(checkin) : null,
+      photos: photos,
+      signature:
+          signature is Map<String, dynamic> ? EvidenceSignature.fromJson(signature) : null,
+      charge: charge is Map<String, dynamic> ? EvidenceCharge.fromJson(charge) : null,
     );
   }
 

@@ -3,10 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
 import '../core/format.dart';
+import '../core/system.dart';
 import '../main.dart';
+import '../models/evidence.dart';
 import '../models/order.dart';
 import '../widgets/order_status_chip.dart';
+import 'charge_sheet.dart';
 import 'checkin_sheet.dart';
+import 'photo_evidence_sheet.dart';
+import 'signature_page.dart';
 
 /// 工单详情。师傅现场只带手机，这一屏要能回答三个问题：
 /// 客户在哪、还差什么、现在能做什么。
@@ -187,10 +192,125 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         '已开始服务，记得拍安装前后照片',
       );
 
+  // ---------------------------------------------------------------- 留证
+
+  bool get _inService => _order?.status == OrderStatus.inService;
+
+  Future<void> _openPhotos() async {
+    final order = _order;
+    if (order == null) {
+      return;
+    }
+    final changed = await showPhotoEvidenceSheet(context, order);
+    if (changed && mounted) {
+      _changed = true;
+      await _load();
+    }
+  }
+
+  Future<void> _openSignature() async {
+    final order = _order;
+    if (order == null) {
+      return;
+    }
+    final existing = _evidence?.signature;
+    if (!_inService) {
+      if (existing == null) {
+        toast(context, '只有服务中的工单可以请客户签名', error: true);
+        return;
+      }
+      // 完工后签名只能查看，避免师傅以为还能补签
+      await _viewSignature(existing);
+      return;
+    }
+    final done = await openSignaturePage(context, order, existing: existing);
+    if (done && mounted) {
+      _changed = true;
+      toast(context, '客户签名已保存');
+      await _load();
+    }
+  }
+
+  Future<void> _viewSignature(EvidenceSignature signature) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('客户签名'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 140,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBFCFE),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE9EEF5)),
+              ),
+              child: Image.network(
+                Api.fileUrl(signature.imageUrl),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Text('签名图加载失败',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFB6BDC9))),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${signature.customerName} · ${fmtDateTime(signature.signedAt)}'
+              '${signature.signIp.isEmpty ? '' : '\n签署 IP ${signature.signIp}'}',
+              style: const TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF5A6472)),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCharge() async {
+    final order = _order;
+    if (order == null) {
+      return;
+    }
+    if (!_inService && _evidence?.charge == null) {
+      toast(context, '只有服务中的工单可以登记收费', error: true);
+      return;
+    }
+    final done = await showChargeSheet(context, order, existing: _evidence?.charge);
+    if (done && mounted) {
+      _changed = true;
+      await _load();
+    }
+  }
+
+  /// 完工被拦时按缺失项跳到对应操作
+  Future<void> _fixMissing() async {
+    final missing = _evidence?.missing ?? const <String>[];
+    for (final item in missing) {
+      if (item.contains('照片')) {
+        await _openPhotos();
+        return;
+      }
+      if (item.contains('签名')) {
+        await _openSignature();
+        return;
+      }
+      if (item.contains('收费') || item.contains('支付')) {
+        await _openCharge();
+        return;
+      }
+    }
+  }
+
   Future<void> _complete() async {
     final ev = _evidence;
     if (ev != null && !ev.completable) {
-      await showDialog<void>(
+      final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('还差这些才能完工'),
@@ -211,16 +331,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               const SizedBox(height: 6),
               const Text(
-                '照片、客户签名、收款登记将在下一阶段接入 App，补齐后即可直接提交完工。',
-                style: TextStyle(fontSize: 12, color: Color(0xFF8A94A6)),
+                '完工留证要现场采集：照片带水印、客户亲笔签名、收款已到账，三项齐全才能提交。',
+                style: TextStyle(fontSize: 12, color: Color(0xFF8A94A6), height: 1.5),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('知道了')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('知道了')),
+            FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('去补齐')),
           ],
         ),
       );
+      if (go == true && mounted) {
+        await _fixMissing();
+      }
       return;
     }
     final ok = await showDialog<bool>(
@@ -244,6 +368,40 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       toast(context, '$label已复制');
+    }
+  }
+
+  /// 调起系统拨号盘（只带号码，不直接外呼，避免申请 CALL_PHONE 权限）
+  Future<void> _dial(Order o) async {
+    try {
+      await SystemBridge.dial(o.customerPhone);
+    } on SystemFailure catch (e) {
+      if (mounted) {
+        toast(context, e.message, error: true);
+      }
+    }
+  }
+
+  /// 调起系统地图。没装地图应用时退化为复制地址，不让师傅卡在这一步。
+  Future<void> _openMap(Order o) async {
+    try {
+      await SystemBridge.openMap(lat: o.lat, lng: o.lng, label: o.fullAddress);
+    } on SystemFailure catch (e) {
+      if (!mounted) {
+        return;
+      }
+      // 剪贴板也可能不可用（或迟迟不返回），别让兜底动作把提示吞掉
+      var copied = false;
+      try {
+        await Clipboard.setData(ClipboardData(text: o.fullAddress))
+            .timeout(const Duration(seconds: 1));
+        copied = true;
+      } catch (_) {
+        copied = false;
+      }
+      if (mounted) {
+        toast(context, copied ? '${e.message}，地址已复制' : e.message);
+      }
     }
   }
 
@@ -414,18 +572,26 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           const SizedBox(width: 10),
           Icon(Icons.phone_outlined, size: 14, color: scheme.outline),
           const SizedBox(width: 3),
-          Text(o.customerPhone, style: const TextStyle(fontSize: 13, color: Color(0xFF5A6472))),
-          const SizedBox(width: 4),
-          InkWell(
-            onTap: () => _copy(o.customerPhone, '手机号'),
-            borderRadius: BorderRadius.circular(4),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text(
-                '复制',
-                style: TextStyle(fontSize: 11.5, color: scheme.primary),
-              ),
+          Flexible(
+            child: Text(
+              o.customerPhone,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF5A6472)),
             ),
+          ),
+          const SizedBox(width: 6),
+          _MiniAction(
+            icon: Icons.call_outlined,
+            label: '拨号',
+            color: scheme.primary,
+            onTap: () => _dial(o),
+          ),
+          const SizedBox(width: 4),
+          _MiniAction(
+            icon: Icons.copy_all_outlined,
+            label: '复制',
+            color: scheme.outline,
+            onTap: () => _copy(o.customerPhone, '手机号'),
           ),
         ],
       ),
@@ -462,10 +628,24 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              '坐标 ${o.lng.toStringAsFixed(6)}, ${o.lat.toStringAsFixed(6)}　到场打卡会与之比对偏差',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF8A94A6)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '坐标 ${o.lng.toStringAsFixed(6)}, ${o.lat.toStringAsFixed(6)}　到场打卡会与之比对偏差',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF8A94A6)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _MiniAction(
+                  icon: Icons.navigation_outlined,
+                  label: '导航',
+                  color: scheme.primary,
+                  filled: true,
+                  onTap: () => _openMap(o),
+                ),
+              ],
             ),
           ],
         ),
@@ -536,6 +716,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget _evidenceCard(Order o, ColorScheme scheme) {
     final ev = _evidence;
     final checkin = ev?.checkin;
+    final editable = o.status == OrderStatus.inService;
     return _sectionCard(children: [
       _title(
         '完工留证',
@@ -563,22 +744,94 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       _checkRow(
         title: '安装前后照片',
         done: ev != null && ev.beforeCount > 0 && ev.afterCount > 0,
-        detail: ev == null ? '—' : '前 ${ev.beforeCount} 张 · 后 ${ev.afterCount} 张',
+        detail: ev == null ? '—' : '前 ${ev.beforeCount} · 后 ${ev.afterCount} · 现场 ${ev.siteCount}',
         scheme: scheme,
+        onTap: (editable || (ev?.photoCount ?? 0) > 0) ? _openPhotos : null,
       ),
       _checkRow(
         title: '客户签名',
         done: ev?.hasSignature == true,
-        detail: ev?.hasSignature == true ? '已签署' : '未签署',
+        detail: ev?.signature != null
+            ? '${ev!.signature!.customerName} · ${fmtDateTime(ev.signature!.signedAt)}'
+            : (editable ? '待客户签署' : '未签署'),
         scheme: scheme,
+        onTap: (editable || ev?.signature != null) ? _openSignature : null,
+        warn: editable && ev?.hasSignature != true,
       ),
       _checkRow(
         title: '收款登记',
-        done: ev?.hasCharge == true,
-        detail: ev?.hasCharge == true ? '已登记' : '未登记',
+        done: ev?.charge?.paid == true,
+        detail: _chargeDetail(ev?.charge, editable),
         scheme: scheme,
+        onTap: (editable || ev?.charge != null) ? _openCharge : null,
+        warn: editable && ev?.charge?.paid != true,
         last: true,
       ),
+      if (ev != null && ev.photos.isNotEmpty) ...[
+        const SizedBox(height: 11),
+        _photoStrip(ev, scheme),
+      ],
+      if (ev?.signature != null) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            const Text('客户签名',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF8A94A6))),
+            const SizedBox(width: 8),
+            Container(
+              height: 40,
+              width: 110,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFBFCFE),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFE9EEF5)),
+              ),
+              child: Image.network(
+                Api.fileUrl(ev!.signature!.imageUrl),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Text('加载失败', style: TextStyle(fontSize: 10, color: Color(0xFFB6BDC9))),
+                ),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '已签署',
+              style: TextStyle(fontSize: 11, color: scheme.primary),
+            ),
+          ],
+        ),
+      ],
+      if (editable) ...[
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _evidenceAction(
+                icon: Icons.photo_camera_outlined,
+                label: '拍照',
+                onTap: _openPhotos,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _evidenceAction(
+                icon: Icons.draw_outlined,
+                label: '客户签名',
+                onTap: _openSignature,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _evidenceAction(
+                icon: Icons.receipt_long_outlined,
+                label: '登记收费',
+                onTap: _openCharge,
+              ),
+            ),
+          ],
+        ),
+      ],
       if (ev != null && ev.missing.isNotEmpty) ...[
         const SizedBox(height: 10),
         Wrap(
@@ -600,6 +853,99 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     ]);
   }
 
+  String _chargeDetail(EvidenceCharge? charge, bool editable) {
+    if (charge == null) {
+      return editable ? '待登记' : '未登记';
+    }
+    final who = charge.payMethod == 'CASH'
+        ? (charge.cashReceiver.isEmpty ? '现金' : '现金 ${charge.cashReceiver}')
+        : '扫码';
+    return '${money(charge.totalFee)} · $who · ${charge.paid ? '已收款' : '待支付'}';
+  }
+
+  Widget _photoStrip(EvidenceSummary ev, ColorScheme scheme) {
+    return SizedBox(
+      height: 62,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: ev.photos.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final photo = ev.photos[index];
+          return GestureDetector(
+            onTap: _openPhotos,
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(7),
+                  child: Container(
+                    width: 62,
+                    height: 62,
+                    color: const Color(0xFFE9EDF3),
+                    child: Image.network(
+                      Api.fileUrl(photo.url),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.broken_image_outlined,
+                        size: 18,
+                        color: Color(0xFFB6BDC9),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xAA000000),
+                      borderRadius: const BorderRadius.only(
+                        topRight: Radius.circular(5),
+                        bottomLeft: Radius.circular(7),
+                      ),
+                    ),
+                    child: Text(
+                      photo.typeLabel,
+                      style: const TextStyle(fontSize: 9, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _evidenceAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F7FE),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: const Color(0xFFDCE6F8)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 17, color: const Color(0xFF1677FF)),
+            const SizedBox(height: 3),
+            Text(label,
+                style: const TextStyle(fontSize: 11.5, color: Color(0xFF2A4C86))),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _checkRow({
     required String title,
     required bool done,
@@ -607,14 +953,15 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     required ColorScheme scheme,
     bool warn = false,
     bool last = false,
+    VoidCallback? onTap,
   }) {
     final color = done
         ? const Color(0xFF0F7B4F)
         : warn
             ? const Color(0xFFD46B08)
             : const Color(0xFFB6BDC9);
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 9),
+    final row = Padding(
+      padding: EdgeInsets.symmetric(vertical: last ? 0 : 4.5),
       child: Row(
         children: [
           Icon(done ? Icons.check_circle : Icons.circle_outlined, size: 15, color: color),
@@ -630,8 +977,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               style: TextStyle(fontSize: 11.5, color: done ? color : scheme.outline),
             ),
           ),
+          if (onTap != null) ...[
+            const SizedBox(width: 2),
+            const Icon(Icons.chevron_right, size: 16, color: Color(0xFFB6BDC9)),
+          ],
         ],
       ),
+    );
+    if (onTap == null) {
+      return row;
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: row,
     );
   }
 
@@ -880,6 +1239,51 @@ class _Steps extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// 卡片内的轻量操作入口（拨号 / 复制 / 导航）。比 TextButton 紧凑，
+/// 又比纯文字点区域更容易点中。
+class _MiniAction extends StatelessWidget {
+  const _MiniAction({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(7),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: filled ? color.withValues(alpha: 0.08) : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: color.withValues(alpha: filled ? 0.35 : 0.18)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
