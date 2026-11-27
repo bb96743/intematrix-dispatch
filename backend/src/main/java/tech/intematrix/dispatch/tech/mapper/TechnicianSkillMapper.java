@@ -13,7 +13,8 @@ public interface TechnicianSkillMapper extends BaseMapper<TechnicianSkill> {
 
     @Select("""
             <script>
-            SELECT technician_id AS technicianId, skill_code AS skillCode
+            SELECT technician_id AS technicianId, skill_code AS skillCode,
+                   skill_name AS skillName, level
             FROM technician_skill
             WHERE technician_id IN
             <foreach collection="techIds" item="id" open="(" separator="," close=")">#{id}</foreach>
