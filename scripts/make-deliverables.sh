@@ -60,13 +60,13 @@ echo "   输出：$DIR"
 echo
 
 rm -rf "$DIR"
-mkdir -p "$DIR/01-源码" "$DIR/02-师傅端安装包" "$DIR/03-签名文件" "$DIR/04-文档" "$DIR/05-数据库"
+mkdir -p "$DIR/01-source" "$DIR/02-apk" "$DIR/03-signing" "$DIR/04-docs" "$DIR/05-database"
 
 # ---------- 01 源码 ----------
 echo "[1/6] 源码（git bundle + 快照 zip）"
-git bundle create "$DIR/01-源码/intematrix-main.bundle" --all >/dev/null 2>&1
+git bundle create "$DIR/01-source/intematrix-main.bundle" --all >/dev/null 2>&1
 git archive --format=zip --prefix="intematrix-source/" \
-  -o "$DIR/01-源码/intematrix-source.zip" HEAD
+  -o "$DIR/01-source/intematrix-source.zip" HEAD
 
 # ---------- 02 APK ----------
 echo "[2/6] 师傅端安装包"
@@ -76,26 +76,26 @@ shopt -u nullglob
 if [ ${#APKS[@]} -eq 0 ]; then
   echo "     ！release/ 下没有 APK，包内缺少安装包"
 else
-  cp "${APKS[@]}" "$DIR/02-师傅端安装包/"
+  cp "${APKS[@]}" "$DIR/02-apk/"
   echo "     拷入 ${#APKS[@]} 个 APK"
 fi
 
 # ---------- 03 签名 ----------
 echo "[3/6] 签名文件"
-SIGN_DIR="$DIR/03-签名文件"
+SIGN_DIR="$DIR/03-signing"
 cp app/android/keystore/dispatch-release.jks "$SIGN_DIR/"
 cp app/android/key.properties "$SIGN_DIR/"
 echo "     dispatch-release.jks + key.properties（含密码，仅客户私有保管）"
 
 # ---------- 04 文档 ----------
 echo "[4/6] 文档"
-cp docs/*.md "$DIR/04-文档/"
-cp README.md "$DIR/04-文档/README.md"
-cp docs/16-提交材料清单.md "$DIR/00-交付说明.md"
+cp docs/*.md "$DIR/04-docs/"
+cp README.md "$DIR/04-docs/README.md"
+cp docs/16-提交材料清单.md "$DIR/00-README.md"
 
 # ---------- 05 数据库 ----------
 echo "[5/6] 数据库脚本"
-cp backend/src/main/resources/db/schema.sql backend/src/main/resources/db/data.sql "$DIR/05-数据库/"
+cp backend/src/main/resources/db/schema.sql backend/src/main/resources/db/data.sql "$DIR/05-database/"
 
 # ---------- APK 信息（版本 / 大小 / 签名指纹） ----------
 SDK_DIR="$(sed -n 's/^sdk\.dir=//p' app/android/local.properties 2>/dev/null | tr -d '\r' | sed 's|\\\\|/|g; s|\\|/|g')"
@@ -108,7 +108,7 @@ if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/build-tools" ]; then
   fi
 fi
 
-APKINFO="$DIR/02-师傅端安装包/APK-信息.txt"
+APKINFO="$DIR/02-apk/APK-INFO.txt"
 {
   echo "# 师傅端安装包信息"
   echo
@@ -116,7 +116,7 @@ APKINFO="$DIR/02-师傅端安装包/APK-信息.txt"
   echo "- 打包提交：${COMMIT}"
   echo "- 生成日期：$(date '+%Y-%m-%d %H:%M')"
   echo
-  for f in "$DIR/02-师傅端安装包/"*.apk; do
+  for f in "$DIR/02-apk/"*.apk; do
     [ -e "$f" ] || continue
     b="$(basename "$f")"
     bytes="$(stat -c%s "$f" 2>/dev/null || wc -c <"$f")"
