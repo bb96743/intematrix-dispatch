@@ -19,6 +19,9 @@ release/*.apk
 # Agent 工作目录（本地记忆与缓存，不入库）
 .workbuddy/
 
+# 交付材料包（生成物，含 APK 与签名文件，不入库；用 scripts/make-deliverables.sh 生成）
+deliverables/
+
 # 说明：三个子工程各有独立 .gitignore
 #   backend/  target/  data/  *.keystore  key.properties  application-local.yml
 #   admin/    node_modules/  dist/
