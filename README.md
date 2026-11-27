@@ -6,7 +6,7 @@
 - 管理后台：React 18 + TypeScript + Vite + Ant Design 5（`admin/`）
 - 师傅端：Flutter 3（Android，`app/`）
 - 部署：Nginx + Docker Compose（`deploy/`）
-- 文档：`docs/01-任务分析与开发计划.md`、`02-数据模型设计.md`、`03-接口清单.md`、`04-环境准备报告.md`、`05-变更说明-App端留证采集.md`、`06-评审问答预演-App留证.md`、`07-M4结算方案.md`（含 §10 前端交付与联调记录）、`08-M4回访投诉实现说明.md`、`09-M5统计看板实现说明.md`、`10-M5师傅管理实现说明.md`、`11-M5权限管理实现说明.md`、`12-M6-App打包与发布说明.md`、`13-M7部署与联调说明.md`
+- 文档：`docs/01-任务分析与开发计划.md`、`02-数据模型设计.md`、`03-接口清单.md`、`04-环境准备报告.md`、`05-变更说明-App端留证采集.md`、`06-评审问答预演-App留证.md`、`07-M4结算方案.md`（含 §10 前端交付与联调记录）、`08-M4回访投诉实现说明.md`、`09-M5统计看板实现说明.md`、`10-M5师傅管理实现说明.md`、`11-M5权限管理实现说明.md`、`12-M6-App打包与发布说明.md`、`13-M7部署与联调说明.md`、`14-演示与录屏脚本.md`
 
 ## 一、本机开发环境（已验证）
 
@@ -52,7 +52,7 @@ pnpm dev        # http://localhost:5173 ，/api 代理到 8080
 pnpm build      # 产物 dist/，交给 Nginx
 ```
 
-**页面（13 个可用，无占位菜单）**
+**页面（13 个菜单页 + 登录页，无占位菜单）**
 
 | 菜单 | 能力 |
 |---|---|
@@ -70,6 +70,8 @@ pnpm build      # 产物 dist/，交给 Nginx
 | 角色权限 | 角色列表（账号数 / 权限数）与权限树勾选；菜单与按钮独立授权；超管只读；改权限即时清缓存生效；内置角色不可删 |
 | 系统配置 | 打卡阈值、派工权重、回访延迟、结算口径等 13 项参数就地修改，改完即时生效，无需重启 |
 
+> 顶部「账号」菜单可自助修改密码（校验原密码 + 8-32 位含字母数字），改完当前登录立即失效并跳登录页。
+
 ### 师傅端
 
 ```bash
@@ -79,7 +81,7 @@ flutter pub get
 flutter run                       # 真机/模拟器调试
 flutter build apk --release       # 通用包（签名配置见 app/android/key.properties.example）
 flutter build apk --release --split-per-abi   # 分架构包，arm64 约 18.8MB
-flutter test                      # 22 个用例：登录、工单流转、打卡、照片水印/签名/收费留证、领料、核销、单据详情、收入与申诉、导航拨号、我的
+flutter test                      # 25 个用例：登录、工单流转、打卡、照片水印/签名/收费留证、领料、核销、单据详情、收入与申诉、导航拨号、我的、修改密码
 ```
 
 **登录与服务地址**
@@ -134,7 +136,9 @@ docker compose up -d --build
 ```
 
 > 部署细节（HTTPS、数据卷、备份、APK 下载入口、常见故障）见 `deploy/README.md`；
-> M7 阶段的部署改造、同构联调过程与验证清单见 `docs/13-M7部署与联调说明.md`。
+> M7 阶段的部署改造、同构联调过程与验证清单见 `docs/13-M7部署与联调说明.md`；
+> 演示前想回到干净状态用 `bash scripts/reset-demo.sh`（清空数据卷后重新初始化并自动冒烟），
+> 部署自检用 `bash scripts/smoke-test.sh http://127.0.0.1`（15 项）。
 >
 > 已有数据库升级到回访投诉版本时，先执行 `backend/src/main/resources/db/20261126_revisit_complaint_upgrade.sql`；新初始化的数据库直接使用 `schema.sql`+`data.sql`，compose 已按 01/02 顺序挂载。
 

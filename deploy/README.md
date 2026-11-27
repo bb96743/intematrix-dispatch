@@ -76,6 +76,8 @@ docker compose restart backend        # 改完 .env 后重启
 docker compose up -d --build backend  # 后端代码更新后重建
 docker compose down                   # 停止（保留数据卷）
 docker compose down -v                # 停止并清空数据（重新初始化）
+bash ../scripts/smoke-test.sh http://127.0.0.1   # 15 项部署自检
+bash ../scripts/reset-demo.sh         # 复位演示数据（会清卷，仅演示环境用）
 ```
 
 数据库备份：
@@ -104,7 +106,7 @@ cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../release/
 - [ ] 登录后看板有数据（说明种子数据与接口都通）
 - [ ] 上传一张留证照片，`http://<host>/files/<路径>` 能直接访问
 - [ ] `http://<host>/download/` 能列出 APK
-- [ ] 管理后台已改掉 `admin` 默认密码
+- [ ] 管理后台已改掉 `admin` 默认密码（登录后点右上角「账号 → 修改密码」，改完会自动跳登录页）
 
 ## 八、常见问题
 
