@@ -1,0 +1,15 @@
+# 统一换行处理：仓库内按 LF 存储
+* text=auto
+
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.jar binary
+*.jks binary
+*.apk binary
+*.xlsx binary
