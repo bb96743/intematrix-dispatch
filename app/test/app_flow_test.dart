@@ -18,6 +18,7 @@ void main() {
   const locationChannel = MethodChannel('tech.intematrix.dispatch/location');
   const cameraChannel = MethodChannel('tech.intematrix.dispatch/camera');
   const systemChannel = MethodChannel('tech.intematrix.dispatch/system');
+  const storeChannel = MethodChannel('tech.intematrix.dispatch/store');
 
   // 工单状态是可变假数据，逐个用例复位；定位通道给一个"权限被拒"的桩，
   // 用来验证师傅端在拿不到定位时会自动展开手动录入，而不是卡在转圈。
@@ -34,6 +35,14 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(cameraChannel, (call) async {
       throw PlatformException(code: 'no_camera', message: '本机没有可用的相机应用');
+    });
+    // 本地存储：测试环境没有原生实现，返回"没存过"，写入按成功处理
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storeChannel, (call) async {
+      if (call.method == 'get') {
+        return null;
+      }
+      return true;
     });
     // 系统能力：模拟没有地图应用 / 拨号盘不可用，验证页面给出可操作提示
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -59,6 +68,8 @@ void main() {
         .setMockMethodCallHandler(cameraChannel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(systemChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(storeChannel, null);
   });
 
   /// 模拟 390×844 的手机屏
@@ -518,5 +529,68 @@ void main() {
     expect(find.text('4.70'), findsOneWidget);
     // 交付时要能核对安装包版本
     expect(find.textContaining('版本'), findsOneWidget);
+  });
+
+  // ---------------------------------------------------------------- 修改密码
+
+  Future<void> openChangePassword(WidgetTester tester) async {
+    await goTab(tester, '我的');
+    await tester.tap(find.text('修改密码'));
+    await settle(tester);
+  }
+
+  Future<void> fillPassword(WidgetTester tester, String oldPwd, String pwd, String confirm) async {
+    await tester.enterText(find.byType(TextField).at(0), oldPwd);
+    await tester.enterText(find.byType(TextField).at(1), pwd);
+    await tester.enterText(find.byType(TextField).at(2), confirm);
+    await tester.tap(find.widgetWithText(FilledButton, '确认修改'));
+    await settle(tester);
+  }
+
+  testWidgets('改密码会拦住弱口令与两次不一致', (tester) async {
+    await pumpApp(tester);
+    await login(tester);
+    await openChangePassword(tester);
+
+    // 纯数字：复杂度不达标
+    await fillPassword(tester, 'Tech@123', '12345678', '12345678');
+    expect(find.text('新密码需同时包含字母和数字'), findsOneWidget);
+
+    // 两次不一致
+    await fillPassword(tester, 'Tech@123', 'Newpass123', 'Newpass124');
+    expect(find.text('两次输入的新密码不一致'), findsOneWidget);
+
+    // 长度不足
+    await fillPassword(tester, 'Tech@123', 'Abc1234', 'Abc1234');
+    expect(find.text('新密码长度需 8-32 位'), findsOneWidget);
+  });
+
+  testWidgets('原密码错误时提示后端文案', (tester) async {
+    await pumpApp(tester);
+    await login(tester);
+    await openChangePassword(tester);
+
+    await fillPassword(tester, 'WrongPass1', 'Newpass123', 'Newpass123');
+    expect(find.text('原密码不正确'), findsOneWidget);
+    // 失败不关闭弹层，用户可以直接改
+    expect(find.text('确认修改'), findsOneWidget);
+  });
+
+  testWidgets('改密成功后提示重新登录并回登录页', (tester) async {
+    await pumpApp(tester);
+    await login(tester);
+    await openChangePassword(tester);
+
+    await fillPassword(tester, 'Tech@123', 'Newpass123', 'Newpass123');
+    expect(find.text('密码已修改'), findsOneWidget);
+    expect(find.textContaining('当前登录已失效'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, '去登录'));
+    // 本地存储桥接在测试里走真实异步，需要让出一段真实时间再补帧
+    await settleAsync(tester, 200);
+
+    // 回到登录页，且本地 token 已清
+    expect(find.widgetWithText(FilledButton, '登录'), findsOneWidget);
+    expect(Api.token, isNull);
   });
 }

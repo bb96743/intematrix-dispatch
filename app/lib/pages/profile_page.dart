@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
 import '../core/session.dart';
 import '../core/system.dart';
+import 'change_password_sheet.dart';
 import 'income_page.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -45,6 +46,23 @@ class _ProfilePageState extends State<ProfilePage> {
     if (ok == true) {
       await Session.logout();
     }
+  }
+
+  Future<void> _changePassword() async {
+    final ok = await showChangePasswordSheet(context);
+    if (ok != true || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('密码已修改'),
+        content: const Text('当前登录已失效，请用新密码重新登录。'),
+        actions: [
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('去登录')),
+        ],
+      ),
+    );
+    await Session.logout();
   }
 
   @override
@@ -130,6 +148,22 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const IncomePage()),
               ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _SectionLabel('账号安全'),
+          const SizedBox(height: 8),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(Icons.lock_outline, size: 20, color: scheme.primary),
+              title: const Text('修改密码', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                '改完当前登录失效，需用新密码重新登录',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: _changePassword,
             ),
           ),
           const SizedBox(height: 20),

@@ -118,12 +118,13 @@ class Session {
     district = '';
     score = '';
     currentOrders = 0;
+    // 先切界面再清本地：原生存储即便异常/超时，也不该把用户卡在已登录页面
+    loggedIn.value = false;
     // 保留服务地址：同一台设备下次登录不用重新输 IP
     await Store.remove(_kToken);
     await Store.remove(_kUsername);
     await Store.remove(_kRealName);
     await Store.remove(_kTechnician);
-    loggedIn.value = false;
   }
 
   static Future<void> _persist() async {

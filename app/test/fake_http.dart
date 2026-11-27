@@ -354,6 +354,14 @@ class FakeRouter {
     if (path == '/api/auth/logout') {
       return _ok(null);
     }
+    if (path == '/api/auth/password' && method == 'POST') {
+      final req = jsonDecode(body) as Map<String, dynamic>;
+      // 演示账号 T002 的密码是 Tech@123，原密码不对时复刻后端的 2003
+      if (req['oldPassword'] != 'Tech@123') {
+        return {'code': 2003, 'message': '原密码不正确', 'data': null};
+      }
+      return _ok(null);
+    }
     if (path == '/api/app/parts') {
       return _ok(parts);
     }
