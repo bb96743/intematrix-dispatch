@@ -140,6 +140,7 @@ export default function StatsBoard() {
       },
       yAxis: {
         type: 'value',
+        min: 0,
         minInterval: 1,
         splitLine: { lineStyle: { color: '#eef1f6' } },
         axisLabel: { color: '#7b879d', fontSize: 11 },
@@ -148,7 +149,9 @@ export default function StatsBoard() {
         {
           name: '新建',
           type: 'line',
-          smooth: true,
+          // 单调插值：日计数是整数，普通平滑曲线会在 0/1 之间过冲画到负值
+          smooth: 0.3,
+          smoothMonotone: 'x',
           symbol: 'circle',
           symbolSize: 5,
           data: (trend?.points ?? []).map((p) => p.created),
@@ -158,7 +161,8 @@ export default function StatsBoard() {
         {
           name: '完成',
           type: 'line',
-          smooth: true,
+          smooth: 0.3,
+          smoothMonotone: 'x',
           symbol: 'circle',
           symbolSize: 5,
           data: (trend?.points ?? []).map((p) => p.finished),
