@@ -19,6 +19,9 @@ class _FakeClient implements HttpClient {
   Future<HttpClientRequest> openUrl(String method, Uri url) async => _FakeRequest(method, url);
 
   @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _FakeRequest('POST', url);
+
+  @override
   void close({bool force = false}) {}
 
   @override
@@ -131,8 +134,109 @@ class FakeRouter {
       ..clear()
       ..addAll(_seedOrders());
     checkinStore.clear();
+    evidenceStore.clear();
+    settlementStore
+      ..clear()
+      ..addAll(_seedSettlements());
     lastCheckin = null;
   }
+
+  /// 结算假数据：11 月待确认（两单，可申诉）、10 月已确认（冒烟「锁定」分支）
+  static final Map<String, Map<String, dynamic>> settlementStore = _seedSettlements();
+
+  static Map<String, Map<String, dynamic>> _seedSettlements() => {
+        '9001': {
+          'settlement': {
+            'id': '9001',
+            'settleMonth': '2026-11',
+            'orderCount': 2,
+            'totalAmount': 195.0,
+            'commissionAmount': 56.5,
+            'disputeCount': 0,
+            'status': 'DRAFT',
+            'generatedAt': '2026-11-26T09:00:00',
+            'updatedAt': '2026-11-26T09:00:00',
+          },
+          'items': [
+            {
+              'id': '9101',
+              'settlementId': '9001',
+              'orderNo': 'WO20261115001',
+              'projectType': '净水器安装',
+              'finishedAt': '2026-11-15T16:20:00',
+              'ruleName': '净水器安装 30%',
+              'baseAmount': 95.0,
+              'rate': 0.3,
+              'commissionAmount': 28.5,
+              'disputeFlag': 0,
+              'disputeStatus': 'NONE',
+              'originalAmount': null,
+              'adjustedAmount': null,
+            },
+            {
+              'id': '9102',
+              'settlementId': '9001',
+              'orderNo': 'WO20261120001',
+              'projectType': '净水器维修',
+              'finishedAt': '2026-11-20T11:05:00',
+              'ruleName': '净水器维修 28%',
+              'baseAmount': 100.0,
+              'rate': 0.28,
+              'commissionAmount': 28.0,
+              'disputeFlag': 0,
+              'disputeStatus': 'NONE',
+              'originalAmount': null,
+              'adjustedAmount': null,
+            },
+          ],
+        },
+        '9002': {
+          'settlement': {
+            'id': '9002',
+            'settleMonth': '2026-10',
+            'orderCount': 1,
+            'totalAmount': 100.0,
+            'commissionAmount': 20.0,
+            'disputeCount': 0,
+            'status': 'CONFIRMED',
+            'generatedAt': '2026-11-02T09:00:00',
+            'updatedAt': '2026-11-05T18:30:00',
+          },
+          'items': [
+            {
+              'id': '9201',
+              'settlementId': '9002',
+              'orderNo': 'WO20261028003',
+              'projectType': '热水器安装',
+              'finishedAt': '2026-10-28T15:10:00',
+              'ruleName': '默认按单 20%',
+              'baseAmount': 100.0,
+              'rate': 0.2,
+              'commissionAmount': 20.0,
+              'disputeFlag': 0,
+              'disputeStatus': 'NONE',
+              'originalAmount': null,
+              'adjustedAmount': null,
+            },
+          ],
+        },
+      };
+
+  /// 留证假数据：photos / signature / charge，按工单分开存，
+  /// 上传成功后详情页能立刻看到"已签署""已收款"，而不是写死返回值。
+  static final Map<String, Map<String, dynamic>> evidenceStore = {};
+
+  static Map<String, dynamic> _evidenceOf(String id) => evidenceStore.putIfAbsent(
+        id,
+        () => <String, dynamic>{
+          'photos': <Map<String, dynamic>>[],
+          'signature': null,
+          'charge': null,
+        },
+      );
+
+  static List<Map<String, dynamic>> _photosOf(String id) =>
+      (_evidenceOf(id)['photos'] as List).cast<Map<String, dynamic>>();
 
   static final Map<String, List<Map<String, dynamic>>> timelineStore = {
     '5002': [
@@ -256,6 +360,29 @@ class FakeRouter {
     if (path == '/api/app/part-docs/mine') {
       return _ok(docs);
     }
+    if (path == '/api/app/settlements') {
+      return _ok(settlementStore.values.toList());
+    }
+    final dm = RegExp(r'^/api/app/settlement-items/([A-Za-z0-9]+)/dispute$').firstMatch(path);
+    if (dm != null && method == 'POST') {
+      final itemId = dm.group(1);
+      final req = jsonDecode(body) as Map<String, dynamic>;
+      for (final s in settlementStore.values) {
+        final items = (s['items'] as List).cast<Map<String, dynamic>>();
+        final matched = items.where((i) => i['id'] == itemId).toList();
+        if (matched.isEmpty) {
+          continue;
+        }
+        matched.first
+          ..['disputeFlag'] = 1
+          ..['disputeStatus'] = 'PENDING'
+          ..['disputeReason'] = req['reason'];
+        final meta = s['settlement'] as Map<String, dynamic>;
+        meta['disputeCount'] = (meta['disputeCount'] as int) + 1;
+        return _ok(matched.first);
+      }
+      return {'code': 2404, 'message': '结算明细不存在', 'data': null};
+    }
     if (path == '/api/app/orders/mine') {
       final status = uri.queryParameters['status'] ?? '';
       // 不带 status 时按后端口径返回"非待派、非取消"的全部工单（核销选单用）
@@ -274,6 +401,21 @@ class FakeRouter {
         'completedCount': c('COMPLETED'),
       });
     }
+    if (path == '/api/files/upload' && method == 'POST') {
+      return _ok({
+        'url': '/files/2026/11/26/fake.png',
+        'size': 1024,
+        'contentType': 'image/png',
+      });
+    }
+    final pm = RegExp(r'^/api/app/photos/([A-Za-z0-9]+)$').firstMatch(path);
+    if (pm != null && method == 'DELETE') {
+      final photoId = pm.group(1);
+      for (final entry in evidenceStore.values) {
+        (entry['photos'] as List).removeWhere((p) => (p as Map)['id'] == photoId);
+      }
+      return _ok(null);
+    }
     final om = RegExp(r'^/api/app/orders/([A-Za-z0-9]+)(?:/([a-z]+))?$').firstMatch(path);
     if (om != null) {
       final id = om.group(1)!;
@@ -289,6 +431,66 @@ class FakeRouter {
       }
       if (sub == 'evidence') {
         return _ok(_evidence(id));
+      }
+      if (sub == 'photos') {
+        if (method == 'POST') {
+          final req = jsonDecode(body) as Map<String, dynamic>;
+          final photo = <String, dynamic>{
+            'id': '77${_photosOf(id).length + 1}',
+            'orderId': id,
+            'photoType': req['photoType'],
+            'url': req['url'],
+            'watermarkText': req['watermarkText'],
+            'shotAt': req['shotAt'] ?? '2026-11-25T14:20:00',
+            'shotLng': req['shotLng'],
+            'shotLat': req['shotLat'],
+            'createdAt': '2026-11-25T14:20:00',
+          };
+          _photosOf(id).add(photo);
+          return _ok(photo);
+        }
+        return _ok(_photosOf(id));
+      }
+      if (sub == 'signature') {
+        if (method == 'POST') {
+          final req = jsonDecode(body) as Map<String, dynamic>;
+          final sig = <String, dynamic>{
+            'customerName': req['customerName'],
+            'imageUrl': req['imageUrl'],
+            'signedAt': '2026-11-25T14:30:00',
+            'signIp': '127.0.0.1',
+          };
+          _evidenceOf(id)['signature'] = sig;
+          return _ok(sig);
+        }
+        return _ok(_evidenceOf(id)['signature']);
+      }
+      if (sub == 'charges') {
+        if (method == 'POST') {
+          final req = jsonDecode(body) as Map<String, dynamic>;
+          final door = (req['doorFee'] as num).toDouble();
+          final material = (req['materialFee'] as num).toDouble();
+          final cash = req['payMethod'] == 'CASH';
+          final charge = <String, dynamic>{
+            'orderId': id,
+            'doorFee': door,
+            'materialFee': material,
+            'totalFee': door + material,
+            'payMethod': req['payMethod'],
+            'payStatus': 'PAID',
+            'payChannel': cash ? 'CASH' : 'MOCK',
+            'cashReceiver': req['cashReceiver'],
+            'paidAt': '2026-11-25T14:40:00',
+            'remark': req['remark'],
+          };
+          _evidenceOf(id)['charge'] = charge;
+          // 收费会同步回工单金额，列表与详情都看 work_order
+          orderStore[id]?['doorFee'] = door;
+          orderStore[id]?['materialFee'] = material;
+          orderStore[id]?['totalFee'] = door + material;
+          return _ok(charge);
+        }
+        return _ok(_evidenceOf(id)['charge']);
       }
       if (method == 'POST') {
         switch (sub) {
@@ -386,19 +588,34 @@ class FakeRouter {
     return vo;
   }
 
-  static Map<String, dynamic> _evidence(String id) => {
-        'orderId': id,
-        'orderNo': orderStore[id]?['orderNo'],
-        'beforePhotos': const [],
-        'afterPhotos': const [],
-        'sitePhotos': const [],
-        'signature': null,
-        'charge': null,
-        'checkin': checkinStore[id],
-        'completable': false,
-        'missing': const ['安装前照片至少 1 张', '安装后照片至少 1 张', '客户签名缺失', '未登记收款'],
-        'photoCount': 0,
-      };
+  static Map<String, dynamic> _evidence(String id) {
+    final photos = _photosOf(id);
+    final signature = _evidenceOf(id)['signature'];
+    final charge = _evidenceOf(id)['charge'] as Map<String, dynamic>?;
+    List<Map<String, dynamic>> of(String type) =>
+        photos.where((p) => p['photoType'] == type).toList();
+    final before = of('BEFORE');
+    final after = of('AFTER');
+    final missing = <String>[
+      if (before.isEmpty) '安装前照片至少 1 张',
+      if (after.isEmpty) '安装后照片至少 1 张',
+      if (signature == null) '客户签名缺失',
+      if (charge == null) '未登记收款' else if (charge['payStatus'] != 'PAID') '收费尚未完成支付',
+    ];
+    return {
+      'orderId': id,
+      'orderNo': orderStore[id]?['orderNo'],
+      'beforePhotos': before,
+      'afterPhotos': after,
+      'sitePhotos': of('SITE'),
+      'signature': signature,
+      'charge': charge,
+      'checkin': checkinStore[id],
+      'completable': missing.isEmpty,
+      'missing': missing,
+      'photoCount': photos.length,
+    };
+  }
 
   static const List<Map<String, dynamic>> parts = [
     {
