@@ -1,0 +1,16 @@
+# 构建上下文只保留后端源码，避免把 node_modules / target / 构建产物打进上下文
+.git
+.gitignore
+.tmp
+.workbuddy
+docs
+release
+admin
+app
+deploy/dist
+**/node_modules
+**/target
+**/build
+**/.dart_tool
+**/.gradle
+**/*.log
