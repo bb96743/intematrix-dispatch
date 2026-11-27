@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 只暴露 cache/images 一个目录：拍照临时文件存在这里，
+     拍完读成字节就删，不会长期占用户存储，也不给外部留下可枚举的路径。 -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="evidence" path="evidence/" />
+</paths>
