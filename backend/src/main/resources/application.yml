@@ -8,14 +8,19 @@ spring:
     name: dispatch-backend
   profiles:
     active: dev
+  autoconfigure:
+    # 纯 JWT 鉴权，不需要 Spring Security 默认内存用户（否则启动时会打印随机密码告警）
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   servlet:
     multipart:
       max-file-size: 20MB
       max-request-size: 60MB
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/imer_dispatch?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-    username: root
+    # 默认指向本机开发库；容器/生产用 MYSQL_URL 覆盖（见 deploy/docker-compose.yml）
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/imer_dispatch?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${MYSQL_USER:root}
     password: ${MYSQL_PASSWORD:123456}
     hikari:
       maximum-pool-size: 20
