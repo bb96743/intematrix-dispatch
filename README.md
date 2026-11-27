@@ -6,7 +6,7 @@
 - 管理后台：React 18 + TypeScript + Vite + Ant Design 5（`admin/`）
 - 师傅端：Flutter 3（Android，`app/`）
 - 部署：Nginx + Docker Compose（`deploy/`）
-- 文档：`docs/01-任务分析与开发计划.md`、`02-数据模型设计.md`、`03-接口清单.md`、`04-环境准备报告.md`、`05-变更说明-App端留证采集.md`、`06-评审问答预演-App留证.md`、`07-M4结算方案.md`（含 §10 前端交付与联调记录）、`08-M4回访投诉实现说明.md`
+- 文档：`docs/01-任务分析与开发计划.md`、`02-数据模型设计.md`、`03-接口清单.md`、`04-环境准备报告.md`、`05-变更说明-App端留证采集.md`、`06-评审问答预演-App留证.md`、`07-M4结算方案.md`（含 §10 前端交付与联调记录）、`08-M4回访投诉实现说明.md`、`09-M5统计看板实现说明.md`、`10-M5师傅管理实现说明.md`、`11-M5权限管理实现说明.md`、`12-M6-App打包与发布说明.md`、`13-M7部署与联调说明.md`
 
 ## 一、本机开发环境（已验证）
 
@@ -123,26 +123,34 @@ flutter test                      # 22 个用例：登录、工单流转、打�
 ## 三、部署
 
 ```bash
+# 1) 先构建管理后台静态产物（Nginx 直接挂载该目录）
+cd admin && pnpm install && pnpm build && cd ..
+
+# 2) 配置密钥并起全栈
 cd deploy
-cp .env.example .env             # 填写数据库密码、JWT_SECRET
+cp .env.example .env             # 填 MYSQL_ROOT_PASSWORD、JWT_SECRET（≥32 字符）
 docker compose up -d --build
 # 访问 http://<服务器IP>/  后台默认账号 admin / Admin@123（首次登录请改密）
 ```
 
-> 部署细节（域名、HTTPS、数据初始化、APK 下载入口）见 `deploy/README.md`，随 M7 阶段补齐。
+> 部署细节（HTTPS、数据卷、备份、APK 下载入口、常见故障）见 `deploy/README.md`；
+> M7 阶段的部署改造、同构联调过程与验证清单见 `docs/13-M7部署与联调说明.md`。
 >
-> 已有数据库升级到回访投诉版本时，先执行 `backend/src/main/resources/db/20261126_revisit_complaint_upgrade.sql`；新初始化的数据库直接使用 `schema.sql`。
+> 已有数据库升级到回访投诉版本时，先执行 `backend/src/main/resources/db/20261126_revisit_complaint_upgrade.sql`；新初始化的数据库直接使用 `schema.sql`+`data.sql`，compose 已按 01/02 顺序挂载。
 
 ## 四、目录约定
 
 ```
-backend/   三份独立 Git 仓库之一：服务端（含 schema.sql / data.sql）
-admin/     管理后台
-app/       师傅端 Flutter 工程
-deploy/    docker-compose、Nginx 配置、Dockerfile
-docs/      计划、数据模型、接口清单、环境报告、验收对照表
+backend/   服务端（Spring Boot 3.3，含 schema.sql / data.sql）
+admin/     管理后台（React + AntD）
+app/       师傅端（Flutter for Android）
+deploy/    docker-compose、Nginx 配置、后端 Dockerfile、部署说明
+release/   师傅端 APK 发布目录（Nginx /download/ 直接对外）
+docs/      计划、数据模型、接口清单、各阶段实现说明
 scripts/   环境脚本（dev-env / start-infra）
 ```
+
+四个子目录同属一个 Git 仓库（`main`），三端各自的历史提交在合并时保留。
 
 ## 五、安全与合规约定
 
