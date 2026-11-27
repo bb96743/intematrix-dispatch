@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tech.intematrix.dispatch.auth.dto.ChangePasswordRequest;
 import tech.intematrix.dispatch.auth.dto.LoginRequest;
 import tech.intematrix.dispatch.auth.dto.LoginResponse;
 import tech.intematrix.dispatch.auth.dto.MenuNode;
@@ -41,10 +42,25 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        String token = header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
-        authService.logout(token, SecurityUtils.currentOrNull());
+        authService.logout(bearer(request), SecurityUtils.currentOrNull());
         return ApiResponse.ok();
+    }
+
+    /**
+     * 修改自己的密码。改完当前 token 立即失效，前端需跳回登录页。
+     */
+    @PostMapping("/password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req,
+                                           HttpServletRequest request) {
+        LoginUser user = SecurityUtils.current();
+        authService.changePassword(user, req);
+        authService.logout(bearer(request), user);
+        return ApiResponse.ok();
+    }
+
+    private String bearer(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        return header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
     }
 
     @GetMapping("/me")

@@ -46,7 +46,7 @@ public class TechnicianSaveRequest {
     private List<String> skillCodes;
 
     /** 新增时的初始密码，留空用 Tech@123 */
-    @Size(min = 6, max = 32, message = "密码长度需在 6~32 位")
+    @Pattern(regexp = "^$|^(?=.*[A-Za-z])(?=.*\\d)(?=.{8,32}$).*$", message = "密码需 8-32 位且同时包含字母和数字")
     private String password;
 
     /** 修改时可选：1 启用账号 0 停用账号，null 不变 */

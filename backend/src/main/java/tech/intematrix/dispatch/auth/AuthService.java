@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import tech.intematrix.dispatch.auth.dto.ChangePasswordRequest;
 import tech.intematrix.dispatch.auth.dto.LoginRequest;
 import tech.intematrix.dispatch.auth.dto.LoginResponse;
 import tech.intematrix.dispatch.common.BizException;
@@ -106,6 +107,38 @@ public class AuthService {
 
         log.info("登录成功 user={} side={}", user.getUsername(), adminSide ? "ADMIN" : "APP");
         return resp;
+    }
+
+    /**
+     * 修改自己的密码：校验原密码 → 强度校验 → 落库 → 当前会话失效。
+     * <p>
+     * 后台账号与师傅账号的密码都存在 {@code sys_user.password}，所以两端共用一套逻辑。
+     */
+    public void changePassword(LoginUser loginUser, ChangePasswordRequest req) {
+        SysUser user = userMapper.selectById(loginUser.getUserId());
+        if (user == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "账号不存在");
+        }
+        if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
+            throw new BizException(ErrorCode.PASSWORD_ERROR, "原密码不正确");
+        }
+        String newPwd = req.getNewPassword();
+        if (newPwd.equals(req.getOldPassword())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "新密码不能与原密码相同");
+        }
+        boolean hasLetter = newPwd.chars().anyMatch(Character::isLetter);
+        boolean hasDigit = newPwd.chars().anyMatch(Character::isDigit);
+        if (!hasLetter || !hasDigit) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "新密码需同时包含字母和数字");
+        }
+
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setPassword(passwordEncoder.encode(newPwd));
+        update.setUpdatedAt(LocalDateTime.now());
+        userMapper.updateById(update);
+
+        log.info("修改密码成功 user={} side={}", user.getUsername(), loginUser.getUserType());
     }
 
     public void logout(String token, LoginUser user) {
