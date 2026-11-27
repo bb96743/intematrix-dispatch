@@ -48,6 +48,20 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
+  # 首次启动把示例留证照片灌进上传卷（-n 不覆盖已存在的文件，可重复执行）
+  upload-seed:
+    image: alpine:3.20
+    container_name: dispatch-upload-seed
+    restart: "no"
+    volumes:
+      - upload-data:/data
+      - ./seed-uploads:/seed:ro
+    # busybox 的 cp -n 对 "/seed/." 会整目录跳过，这里按具体目录复制
+    command: ["sh", "-c", "mkdir -p /data/demo && cp -n /seed/demo/*.jpg /data/demo/ 2>/dev/null; echo 'demo uploads ready'"]
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "1" }
+
   backend:
     build:
       context: ..
@@ -59,6 +73,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      upload-seed:
+        condition: service_completed_successfully
     environment:
       SPRING_PROFILES_ACTIVE: prod
       MYSQL_URL: jdbc:mysql://mysql:3306/imer_dispatch?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false

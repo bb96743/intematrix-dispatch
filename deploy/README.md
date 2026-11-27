@@ -60,6 +60,7 @@ docker compose logs -f backend
 | `../backend/src/main/resources/db/data.sql` | `/docker-entrypoint-initdb.d/02-data.sql` | 种子数据（账号/师傅/配件/10 条工单） |
 | `../admin/dist` | `/usr/share/nginx/html` | 管理后台静态文件 |
 | `../release` | `/data/release` | APK 下载目录 |
+| `./seed-uploads` | `/seed`（`upload-seed` 一次性容器只读） | 示例留证照片，首次启动灌入上传卷 |
 | `mysql-data` 卷 | `/var/lib/mysql` | 数据库文件 |
 | `redis-data` 卷 | `/data` | Redis AOF |
 | `upload-data` 卷 | `/app/data/uploads`（后端写）<br>`/data/uploads`（Nginx 只读） | 留证照片与签名 |
