@@ -60,16 +60,16 @@ echo "   输出：$DIR"
 echo
 
 rm -rf "$DIR"
-mkdir -p "$DIR/01-source" "$DIR/02-apk" "$DIR/03-signing" "$DIR/04-docs" "$DIR/05-database"
+mkdir -p "$DIR/01-source" "$DIR/02-apk" "$DIR/03-signing" "$DIR/04-docs" "$DIR/05-database" "$DIR/06-video"
 
 # ---------- 01 源码 ----------
-echo "[1/6] 源码（git bundle + 快照 zip）"
+echo "[1/7] 源码（git bundle + 快照 zip）"
 git bundle create "$DIR/01-source/intematrix-main.bundle" --all >/dev/null 2>&1
 git archive --format=zip --prefix="intematrix-source/" \
   -o "$DIR/01-source/intematrix-source.zip" HEAD
 
 # ---------- 02 APK ----------
-echo "[2/6] 师傅端安装包"
+echo "[2/7] 师傅端安装包"
 shopt -s nullglob
 APKS=(release/*.apk)
 shopt -u nullglob
@@ -81,20 +81,20 @@ else
 fi
 
 # ---------- 03 签名 ----------
-echo "[3/6] 签名文件"
+echo "[3/7] 签名文件"
 SIGN_DIR="$DIR/03-signing"
 cp app/android/keystore/dispatch-release.jks "$SIGN_DIR/"
 cp app/android/key.properties "$SIGN_DIR/"
 echo "     dispatch-release.jks + key.properties（含密码，仅客户私有保管）"
 
 # ---------- 04 文档 ----------
-echo "[4/6] 文档"
+echo "[4/7] 文档"
 cp docs/*.md "$DIR/04-docs/"
 cp README.md "$DIR/04-docs/README.md"
 cp docs/16-提交材料清单.md "$DIR/00-README.md"
 
 # ---------- 05 数据库 ----------
-echo "[5/6] 数据库脚本"
+echo "[5/7] 数据库脚本"
 cp backend/src/main/resources/db/schema.sql backend/src/main/resources/db/data.sql "$DIR/05-database/"
 
 # ---------- APK 信息（版本 / 大小 / 签名指纹） ----------
@@ -149,8 +149,25 @@ fi
   echo "> 安装：手机允许「安装未知来源应用」后直接打开 APK；登录页可改服务地址，无需重新打包。"
 } >"$APKINFO"
 
-# ---------- 06 校验清单 + 总包 ----------
-echo "[6/6] 校验清单与总包"
+# ---------- 06 演示视频 ----------
+# 视频 28MB 不适合入库，放在外部目录；可用 VIDEO_DIR=/path 指定，否则按下面顺序找。
+echo "[6/7] 演示视频"
+VIDEO_DIR="${VIDEO_DIR:-}"
+if [ -z "$VIDEO_DIR" ]; then
+  for cand in "$ROOT/deliverables/intematrix-dispatch-v1.0.0-20261128/06-video" "$ROOT/video" "$ROOT/06-video"; do
+    if [ -d "$cand" ]; then VIDEO_DIR="$cand"; break; fi
+  done
+fi
+if [ -n "$VIDEO_DIR" ] && [ -d "$VIDEO_DIR" ]; then
+  cp "$VIDEO_DIR"/* "$DIR/06-video/" 2>/dev/null || true
+  VN="$(find "$DIR/06-video" -type f | wc -l | tr -d ' ')"
+  echo "     拷入 $VN 个文件（来自 $VIDEO_DIR）"
+else
+  echo "     ！未找到演示视频目录，06-video 为空（可用 VIDEO_DIR=/path 指定）"
+fi
+
+# ---------- 07 校验清单 + 总包 ----------
+echo "[7/7] 校验清单与总包"
 (
   cd "$DIR"
   find . -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum | tr -d '\r' >SHA256SUMS.txt
