@@ -158,7 +158,15 @@ class Order {
       status == OrderStatus.inService;
   bool get isDone => status == OrderStatus.completed || status == OrderStatus.revisited;
 
-  String get fullAddress => [city, district, address].where((e) => e.isNotEmpty).join(' ');
+  /// 完整地址。客户下单时经常把「武汉市洪山区」一起打进地址里，
+  /// 直接拼 city+district+address 会变成「武汉 洪山区 武汉市洪山区珞喻路…」，
+  /// 所以已经出现在 address 里的行政区别再重复一遍。
+  String get fullAddress {
+    final head = [city, district]
+        .where((e) => e.isNotEmpty && !address.contains(e))
+        .join(' ');
+    return head.isEmpty ? address : '$head $address';
+  }
 
   /// 主链下标，用于详情页的步骤条。-1 表示旁路（已取消）
   int get stepIndex => switch (status) {

@@ -20,9 +20,14 @@ class ApiException implements Exception {
 class Api {
   Api._();
 
-  /// Android 模拟器访问宿主机固定是这个地址；真机请改成电脑的局域网 IP，
+  /// Android 模拟器访问宿主机固定是 10.0.2.2；真机填电脑的局域网 IP，
   /// 登录页可以直接改并即时生效。
-  static const String defaultBaseUrl = 'http://10.0.2.2:8080';
+  ///
+  /// 默认不打端口：docker 部署只有 nginx 的 80 端口对外，后端 8080 并不发布；
+  /// 直跑 jar（开发模式）时在地址里补 `:8080` 即可。
+  /// 打包时可用 `--dart-define=API_BASE=http://192.168.1.8` 预置现场地址。
+  static const String defaultBaseUrl =
+      String.fromEnvironment('API_BASE', defaultValue: 'http://10.0.2.2');
 
   static String baseUrl = defaultBaseUrl;
   static String? token;

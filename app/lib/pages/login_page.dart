@@ -125,7 +125,7 @@ class _LoginPageState extends State<LoginPage> {
                       keyboardType: TextInputType.url,
                       decoration: const InputDecoration(
                         labelText: '服务地址',
-                        helperText: '模拟器用 10.0.2.2，真机填电脑局域网 IP',
+                        helperText: '模拟器用 http://10.0.2.2，真机填 http://电脑局域网IP（默认 80 端口）',
                         prefixIcon: Icon(Icons.dns_outlined),
                       ),
                     ),

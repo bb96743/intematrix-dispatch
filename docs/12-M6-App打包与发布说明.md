@@ -133,7 +133,7 @@ flutter build apk --release --split-per-abi  # 按 ABI 拆分，交付包更小
 
 | 字段 | debug 包 | release 包 |
 |---|---|---|
-| 服务地址 | 上次使用地址，缺省 `http://10.0.2.2:8080` | 同左 |
+| 服务地址 | 上次使用地址，缺省 `http://10.0.2.2`（nginx 80 端口） | 同左，或打包时 `--dart-define=API_BASE=...` 预置 |
 | 工号 | 预填 `T002` | 空 |
 | 密码 | 预填 `Tech@123` | 空 |
 
@@ -143,8 +143,8 @@ flutter build apk --release --split-per-abi  # 按 ABI 拆分，交付包更小
 
 ## 7. 真机安装与演示
 
-1. 后端以 `0.0.0.0:8080` 启动（`application.yml` 默认），手机与电脑同一局域网；
-2. 安装 `app-arm64-v8a-release.apk`（或通用包），首次启动在登录页填 `http://<电脑IP>:8080`；
+1. docker 部署下只有 nginx 的 80 端口对外（后端 8080 不发布），手机与电脑同一局域网；
+2. 安装 `app-arm64-v8a-release.apk`（或通用包），首次启动在登录页填 `http://<电脑IP>`；若是「直接跑 jar」的开发模式，才填 `http://<电脑IP>:8080`；
 3. 演示账号 `T002 / Tech@123`；
 4. **模拟器演示定位**：Android 模拟器用 `Extended controls → Location` 设点，同时把后台「系统配置」里的 `checkin.allow_mock` 置为 `true`，否则模拟定位会被判异常（这是刻意保留的防作弊规则）；
 5. 导航演示：模拟器通常没有地图 App，会走「复制地址」兜底，真机演示效果更完整。

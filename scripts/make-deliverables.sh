@@ -109,12 +109,24 @@ if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/build-tools" ]; then
 fi
 
 APKINFO="$DIR/02-apk/APK-INFO.txt"
+# 版本号：--split-per-abi 会按 ABI 给 versionCode 加偏移（1001/2001/4001），
+# 不能只写 pubspec 里的 +1，否则卖出去的包和文档对不上。逐个 APK 读真实值。
+AAPT2=""
+if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/build-tools" ]; then
+  AAPT2="$(ls -1 "$SDK_DIR"/build-tools/*/aapt2.exe 2>/dev/null | sort -V | tail -1 || true)"
+  if [ -z "$AAPT2" ]; then
+    AAPT2="$(ls -1 "$SDK_DIR"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)"
+  fi
+fi
 {
   echo "# 师傅端安装包信息"
   echo
-  echo "- 应用版本：${VER_NAME} (versionCode ${VER_CODE})"
+  echo "- 应用版本名：${VER_NAME}"
   echo "- 打包提交：${COMMIT}"
   echo "- 生成日期：$(date '+%Y-%m-%d %H:%M')"
+  echo
+  echo "> versionCode 随 ABI 不同：拆分包按 ABI 加偏移，通用包沿用 arm64 的值。"
+  echo "> 装机后「我的 → 关于」显示的是所装那一个的真实值，可用来反查装的是哪个包。"
   echo
   for f in "$DIR/02-apk/"*.apk; do
     [ -e "$f" ] || continue
@@ -122,7 +134,10 @@ APKINFO="$DIR/02-apk/APK-INFO.txt"
     bytes="$(stat -c%s "$f" 2>/dev/null || wc -c <"$f")"
     mb="$(awk -v b="$bytes" 'BEGIN{printf "%.1f", b/1048576}')"
     hash="$(sha256sum "$f" | cut -d' ' -f1)"
+    vc=""
+    [ -n "$AAPT2" ] && vc="$("$AAPT2" dump badging "$f" 2>/dev/null | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" | head -1 | tr -d '\r')"
     echo "## $b"
+    [ -n "$vc" ] && echo "- versionCode：**${vc}**"
     echo "- 文件大小：${mb} MB（${bytes} 字节）"
     echo "- SHA-256：\`$hash\`"
     if [ -n "$APKSIGNER" ]; then
@@ -138,7 +153,7 @@ APKINFO="$DIR/02-apk/APK-INFO.txt"
 echo "[6/6] 校验清单与总包"
 (
   cd "$DIR"
-  find . -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS.txt
+  find . -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum | tr -d '\r' >SHA256SUMS.txt
 )
 SUMFILES="$(wc -l <"$DIR/SHA256SUMS.txt" | tr -d ' ')"
 

@@ -57,7 +57,7 @@ services:
       - upload-data:/data
       - ./seed-uploads:/seed:ro
     # busybox 的 cp -n 对 "/seed/." 会整目录跳过，这里按具体目录复制
-    command: ["sh", "-c", "mkdir -p /data/demo && cp -n /seed/demo/*.jpg /data/demo/ 2>/dev/null; echo 'demo uploads ready'"]
+    command: ["sh", "-c", "mkdir -p /data/demo && cp -n /seed/demo/* /data/demo/ 2>/dev/null; echo 'demo uploads ready'"]
     logging:
       driver: json-file
       options: { max-size: "1m", max-file: "1" }

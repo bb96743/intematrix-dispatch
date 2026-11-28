@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -24,6 +25,22 @@ Future<bool> openSignaturePage(
     ),
   );
   return done == true;
+}
+
+/// 画布必须自己抢下手势。
+///
+/// 页面外层是可滚动容器，它带一个垂直拖动识别器：竖着/斜着落笔时，
+/// 滚动先满足 kTouchSlop（18）赢下手势竞技场，画布的 Pan 识别器要等到
+/// kPanSlop（36）才认领，于是竖笔、斜笔被当成滚动吞掉，只剩横笔能落墨——
+/// 真机上写一个字，画布上只出一条横线。
+///
+/// 这里在 pointer down 时直接 resolve(accepted)，画布必胜，滚动不再抢。
+class _InkPanRecognizer extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
 }
 
 class SignaturePage extends StatefulWidget {
@@ -226,9 +243,19 @@ class _SignaturePageState extends State<SignaturePage> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: GestureDetector(
-                            onPanStart: _busy ? null : _start,
-                            onPanUpdate: _busy ? null : _extend,
+                          child: RawGestureDetector(
+                            gestures: _busy
+                                ? const <Type, GestureRecognizerFactory>{}
+                                : <Type, GestureRecognizerFactory>{
+                                    _InkPanRecognizer:
+                                        GestureRecognizerFactoryWithHandlers<
+                                            _InkPanRecognizer>(
+                                      _InkPanRecognizer.new,
+                                      (r) => r
+                                        ..onStart = _start
+                                        ..onUpdate = _extend,
+                                    ),
+                                  },
                             child: Stack(
                               children: [
                                 CustomPaint(
