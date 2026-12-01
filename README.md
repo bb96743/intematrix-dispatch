@@ -2,6 +2,45 @@
 
 净水器 / 家电上门安装维修的派工与过程留证系统，覆盖"派单 → 接单 → 到场打卡 → 拍照留证 → 客户签字 → 收费 → 提成结算 → 回访投诉"全链路。
 
+## 演示（打开即看）
+
+**5 分钟完整操作录屏** · 1920×1080 · 303 秒 · 28 MB。点击封面可跳转到仓库内的视频页在线播放（也可直接下载）：
+
+[![点击封面播放完整演示](assets/demo/cover.png)](assets/demo/demo.mp4)
+
+<details>
+<summary>浏览器内联播放器（若上方视频不可播放，请展开）</summary>
+
+<video src="https://raw.githubusercontent.com/bb96743/intematrix-dispatch/main/assets/demo/demo.mp4" poster="https://raw.githubusercontent.com/bb96743/intematrix-dispatch/main/assets/demo/cover.png" controls preload="metadata" width="720">你的浏览器不支持内联播放，请点击上方封面或「在线播放」链接。</video>
+
+[▶ 在线播放](assets/demo/demo.mp4) ｜ [下载 MP4](https://raw.githubusercontent.com/bb96743/intematrix-dispatch/main/assets/demo/demo.mp4)
+
+</details>
+
+**视频章节**：开场 → 后台登录/工单池 → 派工推荐与改派留痕 → App 接单出发 → 到场打卡（异常拦截 → 后台放行 → 开始服务）→ 水印照片与客户签名 → 配件与收费 → 后台审核完工 → 结算生成/导出/申诉 → 回访与投诉 → 统计看板。分镜与口播稿见 `docs/14-演示与录屏脚本.md`。
+
+### 后台截图
+
+| 统计看板 | 派工台 · 推荐 Top3 |
+|:---:|:---:|
+| ![统计看板](assets/demo/01-dashboard.png) | ![派工台推荐 Top3](assets/demo/02-dispatch-top3.png) |
+
+| 打卡与留证审核 | 结算管理 |
+|:---:|:---:|
+| ![打卡与留证审核](assets/demo/03-checkin-evidence.png) | ![结算管理](assets/demo/04-settlement.png) |
+
+### 师傅端截图
+
+| 工单列表 | 完工时间轴 |
+|:---:|:---:|
+| ![工单列表](assets/demo/05-app-orders.png) | ![完工时间轴](assets/demo/06-app-timeline.png) |
+
+手写签名留证（二次贝塞尔平滑后导出透明 PNG，连同客户姓名 / IP / UA / 设备号落库）：
+
+![手写签名留证](assets/demo/07-app-signature.png)
+
+---
+
 - 服务端：Java 17 + Spring Boot 3.3 + MyBatis-Plus + MySQL 8 + Redis 7（`backend/`）
 - 管理后台：React 18 + TypeScript + Vite + Ant Design 5（`admin/`）
 - 师傅端：Flutter 3（Android，`app/`）
@@ -152,6 +191,7 @@ deploy/    docker-compose、Nginx 配置、后端 Dockerfile、部署说明
 release/   师傅端 APK 发布目录（Nginx /download/ 直接对外）
 docs/      计划、数据模型、接口清单、各阶段实现说明
 scripts/   环境脚本（dev-env / start-infra）
+assets/    演示素材：7 张截图 + 5 分钟录屏 + 封面帧（README 顶部直接展示）
 ```
 
 四个子目录同属一个 Git 仓库（`main`），三端各自的历史提交在合并时保留。
