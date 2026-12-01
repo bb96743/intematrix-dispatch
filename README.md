@@ -8,6 +8,10 @@
 
 [![点击封面播放完整演示](assets/demo/cover.png)](assets/demo/demo.mp4)
 
+**动态预览**（GIF，打开即可看到派工推荐的五维打分与一键派单；完整版请点上方封面）：
+
+![派工推荐动态演示](assets/demo/demo-preview.gif)
+
 <details>
 <summary>浏览器内联播放器（若上方视频不可播放，请展开）</summary>
 
@@ -191,7 +195,7 @@ deploy/    docker-compose、Nginx 配置、后端 Dockerfile、部署说明
 release/   师傅端 APK 发布目录（Nginx /download/ 直接对外）
 docs/      计划、数据模型、接口清单、各阶段实现说明
 scripts/   环境脚本（dev-env / start-infra）
-assets/    演示素材：7 张截图 + 5 分钟录屏 + 封面帧（README 顶部直接展示）
+assets/    演示素材：7 张截图 + 5 分钟录屏 + 封面帧 + 派工段 GIF（README 顶部直接展示）
 ```
 
 四个子目录同属一个 Git 仓库（`main`），三端各自的历史提交在合并时保留。
